@@ -451,63 +451,109 @@ export function ProjectDetailClientView({
             <div className="detail-grid grid-overview-work">
               {/* Card 3: ชุดงานและความก้าวหน้า */}
               <div className="detail-card">
-                <h2>ชุดงานและความก้าวหน้า</h2>
-                <p className="section-caption">ความก้าวหน้ารวมใช้ผลงานผ่าน QC ถ่วงน้ำหนักตามชุดงาน</p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2>ชุดงานและความก้าวหน้า</h2>
+                    <p className="section-caption">ความก้าวหน้ารวมใช้ผลงานผ่าน QC ถ่วงน้ำหนักตามชุดงาน</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#475569] pt-1">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#075DD8]" />
+                      ทำแล้ว
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#02BAA7]" />
+                      ผ่าน QC
+                    </span>
+                  </div>
+                </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-[#e0e9f5] text-[#64748b]">
-                        <th className="py-3 px-3">ชุดงาน / พื้นที่</th>
-                        <th className="py-3 px-3 min-w-[220px]">ทำแล้ว</th>
-                        <th className="py-3 px-3 min-w-[220px]">ผ่าน QC</th>
-                        <th className="py-3 px-3">สถานะ</th>
-                        <th className="py-3 px-3 text-right"></th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f1f5f9]">
-                      {project.workPackages.map((wp) => (
-                        <tr key={wp.id} className="hover:bg-[#f8fafc]">
-                          <td className="py-3.5 px-3">
-                            <strong className="text-[#0f2b5c] block">{wp.code || wp.id}</strong>
-                            <small className="text-[#64748b] block mt-0.5">
-                              {wp.name} • {formatMoney(wp.target)} {wp.unit}
-                            </small>
-                          </td>
-                          <td className="py-3.5 px-3 min-w-[220px]">
-                            <StepProgressBar
-                              percent={wp.progress.donePct}
-                              variant="blue"
-                              height={13}
-                            />
-                          </td>
-                          <td className="py-3.5 px-3 min-w-[220px]">
-                            <StepProgressBar
-                              percent={wp.progress.qcPct}
-                              variant="teal"
-                              height={13}
-                            />
-                          </td>
-                          <td className="py-3 px-3">
+                {project.workPackages.length === 0 ? (
+                  <div className="mt-4 rounded-xl border border-dashed border-[#DCE5F2] bg-[#FAFBFD] py-8 px-4 text-center text-xs text-[#64748B]">
+                    ยังไม่มีชุดงานในโครงการนี้
+                  </div>
+                ) : (
+                  <div className="space-y-4 mt-4">
+                    {project.workPackages.map((wp) => (
+                      <div
+                        key={wp.id}
+                        className="rounded-xl border border-[#E0E9F5] bg-[#FAFBFD] hover:bg-white hover:border-[#BFD3EE] transition-colors p-4 space-y-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#EBF3FF] text-[#075DD8] border border-[#D4E4FC] whitespace-nowrap">
+                                {wp.code || wp.id}
+                              </span>
+                              <strong className="text-[15px] font-bold text-[#0F2B5C] leading-snug">
+                                {wp.name}
+                              </strong>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#64748B]">
+                              <span>เป้าหมาย {formatMoney(wp.target)} {wp.unit}</span>
+                              <span>•</span>
+                              <span>น้ำหนัก {wp.weight}%</span>
+                              {wp.zone && wp.zone !== "—" && (
+                                <>
+                                  <span>•</span>
+                                  <span>พื้นที่: {wp.zone}</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
                             {wp.progress.qcPct === 100 ? (
-                              <span className="badge green">เสร็จแล้ว</span>
+                              <span className="badge green whitespace-nowrap">เสร็จแล้ว</span>
+                            ) : wp.progress.donePct > 0 || wp.progress.qcPct > 0 ? (
+                              <span className="badge blue whitespace-nowrap">กำลังดำเนินงาน</span>
                             ) : (
-                              <span className="badge blue">กำลังดำเนินงาน</span>
+                              <span className="badge gray whitespace-nowrap">ยังไม่เริ่ม</span>
                             )}
-                          </td>
-                          <td className="py-3 px-3 text-right">
                             <Link
                               href={`/installation?project=${project.id}&package=${wp.id}`}
-                              className="text-[#075dd8] font-bold hover:underline"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#075DD8] bg-white border border-[#D4E4FC] hover:bg-[#EDF4FF] transition-colors whitespace-nowrap"
                             >
                               เปิดงาน →
                             </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          <div className="rounded-lg bg-white border border-[#E6EEF8] p-3 space-y-2">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#475569]">ความก้าวหน้าทำแล้ว</span>
+                              <span className="text-lg font-extrabold tabular-nums text-[#075DD8] leading-none">
+                                {wp.progress.donePct}%
+                              </span>
+                            </div>
+                            <StepProgressBar
+                              percent={wp.progress.donePct}
+                              variant="blue"
+                              height={16}
+                              showLabel={false}
+                            />
+                          </div>
+
+                          <div className="rounded-lg bg-white border border-[#E6EEF8] p-3 space-y-2">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="text-xs font-semibold text-[#475569]">ผ่านการตรวจคุณภาพ (QC)</span>
+                              <span className="text-lg font-extrabold tabular-nums text-[#02BAA7] leading-none">
+                                {wp.progress.qcPct}%
+                              </span>
+                            </div>
+                            <StepProgressBar
+                              percent={wp.progress.qcPct}
+                              variant="teal"
+                              height={16}
+                              showLabel={false}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Card 4: รายการที่ต้องดำเนินการ (Timeline รูปแบบตามไฟล์แนบ) */}
