@@ -3,8 +3,39 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { revalidatePath } from "next/cache";
-import { WorkType, ProjectStatus, ProjectMemberRole, WorkPackageStatus, TaskStatus } from "@prisma/client";
+import {
+  Prisma,
+  WorkType,
+  ProjectStatus,
+  ProjectMemberRole,
+  WorkPackageStatus,
+  TaskStatus,
+} from "@prisma/client";
 import { getTemplateForWorkType, defaultPlan } from "@/lib/templates";
+import {
+  canManageProjects,
+  type WorkPackagePlanItem,
+  type WorkPackageQuantity,
+} from "@/lib/project-form";
+
+export interface CreateProjectPackageInput {
+  id?: string;
+  name: string;
+  zone: string;
+  target: number;
+  unit: string;
+  weight: number;
+  siteStatus?: string;
+  scope?: string;
+  readyDate?: string;
+  readinessDetail?: string;
+  constraints?: string;
+  quantities?: WorkPackageQuantity[];
+  plan?: WorkPackagePlanItem[];
+  crew?: string;
+  crewContact?: string;
+  crewUserId?: string;
+}
 
 export interface CreateProjectInput {
   name: string;
@@ -21,17 +52,7 @@ export interface CreateProjectInput {
   stagingArea?: string;
   accessRoute?: string;
   readiness?: string;
-  packages: Array<{
-    name: string;
-    zone: string;
-    target: number;
-    unit: string;
-    weight: number;
-    siteStatus?: string;
-    crew?: string;
-    crewContact?: string;
-    crewUserId?: string;
-  }>;
+  packages: CreateProjectPackageInput[];
   personnel: {
     pm?: string;
     engineer?: string;
@@ -42,10 +63,53 @@ export interface CreateProjectInput {
   };
 }
 
+const roleMapping: Record<string, ProjectMemberRole> = {
+  pm: ProjectMemberRole.PM,
+  engineer: ProjectMemberRole.ENGINEER,
+  site: ProjectMemberRole.SITE_ENGINEER,
+  qc: ProjectMemberRole.QC_INSPECTOR,
+  logistics: ProjectMemberRole.WAREHOUSE,
+  cost: ProjectMemberRole.COST_CONTROLLER,
+};
+
+function mapWorkType(type: CreateProjectInput["type"]): WorkType {
+  if (type === "RW") return WorkType.RW;
+  if (type === "RWF") return WorkType.RWF;
+  if (type === "PT") return WorkType.PT;
+  return WorkType.F;
+}
+
+function buildProjectFormDetails(input: CreateProjectInput): Prisma.InputJsonValue {
+  return {
+    contractType: input.contractType || "",
+    paymentTerms: input.paymentTerms || "",
+    budget: Number(input.budget || 0),
+    stagingArea: input.stagingArea || "",
+    accessRoute: input.accessRoute || "",
+  };
+}
+
+function buildPackageFormDetails(pkg: CreateProjectPackageInput): Prisma.InputJsonValue {
+  return {
+    siteStatus: pkg.siteStatus || "ready",
+    scope: pkg.scope || "",
+    readyDate: pkg.readyDate || "",
+    readinessDetail: pkg.readinessDetail || "",
+    constraints: pkg.constraints || "",
+    quantities: (pkg.quantities ?? []) as unknown as Prisma.InputJsonValue,
+    crew: pkg.crew || "",
+    crewContact: pkg.crewContact || "",
+    crewUserId: pkg.crewUserId || "",
+  };
+}
+
 export async function createProjectAction(input: CreateProjectInput) {
   const session = await auth();
   if (!session?.user) {
     throw new Error("กรุณาเข้าสู่ระบบก่อนทำรายการ");
+  }
+  if (!canManageProjects(session.user.role)) {
+    throw new Error("คุณไม่มีสิทธิ์สร้างโครงการ");
   }
 
   // Generate project code: find latest project code for 2026
@@ -59,15 +123,7 @@ export async function createProjectAction(input: CreateProjectInput) {
     throw new Error("น้ำหนักของชุดงานทั้งหมดต้องรวมกันได้ 100%");
   }
 
-  // Map input type to enum
-  const workTypeEnum: WorkType =
-    input.type === "RW"
-      ? WorkType.RW
-      : input.type === "RWF"
-      ? WorkType.RWF
-      : input.type === "PT"
-      ? WorkType.PT
-      : WorkType.F;
+  const workTypeEnum = mapWorkType(input.type);
 
   // Transaction to create Project, Contract, WorkPackages, and ProjectMembers
   const newProject = await prisma.$transaction(async (tx) => {
@@ -84,6 +140,7 @@ export async function createProjectAction(input: CreateProjectInput) {
         startDate: input.start ? new Date(input.start) : null,
         targetDate: input.end ? new Date(input.end) : null,
         notes: input.readiness || `${input.contractType || "Turnkey"} · ${input.paymentTerms || ""}`,
+        formDetails: buildProjectFormDetails(input),
       },
     });
 
@@ -100,6 +157,9 @@ export async function createProjectAction(input: CreateProjectInput) {
     });
 
     // 3. Create Work Packages
+    const template = getTemplateForWorkType(input.type);
+    const startStr = input.start || new Date().toISOString().slice(0, 10);
+
     for (let i = 0; i < input.packages.length; i++) {
       const pkg = input.packages[i];
       const pkgCode = `WP-${input.type}-${String(i + 1).padStart(2, "0")}`;
@@ -114,13 +174,25 @@ export async function createProjectAction(input: CreateProjectInput) {
           weight: pkg.weight || 100,
           status: pkg.siteStatus === "ready" ? WorkPackageStatus.IN_PROGRESS : WorkPackageStatus.PENDING,
           notes: pkg.crew ? `ทีมช่าง: ${pkg.crew} (${pkg.crewContact || "—"})` : null,
+          formDetails: buildPackageFormDetails(pkg),
         },
       });
 
-      // Generate Tasks from Template
-      const template = getTemplateForWorkType(input.type);
-      const startStr = input.start || new Date().toISOString().slice(0, 10);
-      const planItems = defaultPlan(template, startStr);
+      const planItems =
+        pkg.plan && pkg.plan.length > 0
+          ? pkg.plan.map((item) => ({
+              code: item.code,
+              title: item.title,
+              type: item.type,
+              responsible: item.responsible,
+              duration: item.duration,
+              start: item.start,
+              end: item.end,
+              predecessor: item.predecessor,
+              isGate: item.type === "Hold Point",
+              gateCode: item.type === "Hold Point" ? item.code : null,
+            }))
+          : defaultPlan(template, startStr);
 
       for (let idx = 0; idx < planItems.length; idx++) {
         const item = planItems[idx];
@@ -132,29 +204,26 @@ export async function createProjectAction(input: CreateProjectInput) {
             name: item.title,
             stepIndex: idx + 1,
             status: TaskStatus.PENDING,
-            plannedStart: new Date(item.start),
-            plannedEnd: new Date(item.end),
+            plannedStart: item.start ? new Date(item.start) : null,
+            plannedEnd: item.end ? new Date(item.end) : null,
             dependsOn: item.predecessor ? [item.predecessor] : [],
             isGate: item.isGate,
             gateCode: item.gateCode,
-            notes: JSON.stringify({ type: item.type, responsible: item.responsible, duration: item.duration }),
+            notes: JSON.stringify({
+              type: item.type,
+              responsible: item.responsible,
+              duration: item.duration,
+            }),
           },
         });
       }
     }
 
-    // 4. Create Project Members
-    const roleMapping: Record<string, ProjectMemberRole> = {
-      pm: ProjectMemberRole.PM,
-      engineer: ProjectMemberRole.ENGINEER,
-      site: ProjectMemberRole.SITE_ENGINEER,
-      qc: ProjectMemberRole.QC_INSPECTOR,
-      logistics: ProjectMemberRole.WAREHOUSE,
-      cost: ProjectMemberRole.COST_CONTROLLER,
-    };
-
+    // 4. Create Project Members (deduplicate userId due to @@unique([projectId, userId]))
+    const seenUsers = new Set<string>();
     for (const [key, userId] of Object.entries(input.personnel)) {
-      if (userId && roleMapping[key]) {
+      if (userId && roleMapping[key] && !seenUsers.has(userId)) {
+        seenUsers.add(userId);
         await tx.projectMember.create({
           data: {
             projectId: project.id,
@@ -165,7 +234,20 @@ export async function createProjectAction(input: CreateProjectInput) {
       }
     }
 
-    await tx.auditLog.create({ data: { userId: session.user.id, projectId: project.id, entityId: project.id, action: "PROJECT_CREATED", data: { title: project.name, reference: project.code, packageCount: input.packages.length, contractNo } } });
+    await tx.auditLog.create({
+      data: {
+        userId: session.user.id,
+        projectId: project.id,
+        entityId: project.id,
+        action: "PROJECT_CREATED",
+        data: {
+          title: project.name,
+          reference: project.code,
+          packageCount: input.packages.length,
+          contractNo,
+        },
+      },
+    });
     return project;
   });
 
@@ -173,4 +255,271 @@ export async function createProjectAction(input: CreateProjectInput) {
   revalidatePath("/dashboard");
 
   return { success: true, projectId: newProject.id, projectCode: newProject.code };
+}
+
+export async function updateProjectAction(
+  projectId: string,
+  version: string,
+  input: CreateProjectInput
+) {
+  const session = await auth();
+  if (!session?.user) {
+    throw new Error("กรุณาเข้าสู่ระบบก่อนทำรายการ");
+  }
+  if (!canManageProjects(session.user.role)) {
+    throw new Error("คุณไม่มีสิทธิ์แก้ไขโครงการ");
+  }
+
+  const totalWeight = input.packages.reduce((sum, p) => sum + Number(p.weight || 0), 0);
+  if (Math.abs(totalWeight - 100) > 0.01) {
+    throw new Error("น้ำหนักของชุดงานทั้งหมดต้องรวมกันได้ 100%");
+  }
+
+  const existing = await prisma.project.findUnique({
+    where: { id: projectId },
+    include: {
+      contracts: { orderBy: { createdAt: "asc" } },
+      workPackages: {
+        include: {
+          _count: { select: { materialRequests: true } },
+          tasks: { orderBy: { stepIndex: "asc" } },
+        },
+      },
+    },
+  });
+
+  if (!existing) {
+    throw new Error("ไม่พบข้อมูลโครงการที่ต้องการแก้ไข");
+  }
+
+  if (version && existing.updatedAt.toISOString() !== version) {
+    throw new Error("ข้อมูลโครงการมีการเปลี่ยนแปลงจากผู้ใช้อื่น กรุณารีเฟรชหน้าก่อนบันทึกใหม่");
+  }
+
+  const keepIds = new Set(input.packages.map((p) => p.id).filter(Boolean) as string[]);
+  const removedWithMaterials = existing.workPackages.filter(
+    (wp) => !keepIds.has(wp.id) && wp._count.materialRequests > 0
+  );
+  if (removedWithMaterials.length > 0) {
+    throw new Error(
+      `ไม่สามารถลบชุดงานที่มีคำขอเบิกวัสดุผูกอยู่ได้ (${removedWithMaterials.map((w) => w.name).join(", ")})`
+    );
+  }
+
+  const workTypeEnum = mapWorkType(input.type);
+  const template = getTemplateForWorkType(input.type);
+  const startStr = input.start || new Date().toISOString().slice(0, 10);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const project = await tx.project.update({
+      where: { id: projectId },
+      data: {
+        name: input.name,
+        workType: workTypeEnum,
+        clientName: input.client,
+        contractNo: input.contract || null,
+        siteAddress: input.location,
+        startDate: input.start ? new Date(input.start) : null,
+        targetDate: input.end ? new Date(input.end) : null,
+        notes: input.readiness || `${input.contractType || "Turnkey"} · ${input.paymentTerms || ""}`,
+        formDetails: buildProjectFormDetails(input),
+      },
+    });
+
+    // Update or create primary contract
+    const contractNo = input.contract || existing.contractNo || `CTR-${existing.code}`;
+    const primaryContract =
+      existing.contracts.find((c) => c.contractNo === existing.contractNo) ?? existing.contracts[0];
+
+    if (primaryContract) {
+      await tx.contract.update({
+        where: { id: primaryContract.id },
+        data: {
+          contractNo,
+          baseValue: input.value || 0,
+          signedDate: input.start ? new Date(input.start) : null,
+          notes: `งบประมาณที่อนุมัติ: ${input.budget?.toLocaleString() || 0} บาท · เงื่อนไขชำระเงิน: ${input.paymentTerms || "ตามรอบผลงาน"}`,
+        },
+      });
+    } else {
+      await tx.contract.create({
+        data: {
+          projectId,
+          contractNo,
+          baseValue: input.value || 0,
+          signedDate: input.start ? new Date(input.start) : null,
+          notes: `งบประมาณที่อนุมัติ: ${input.budget?.toLocaleString() || 0} บาท · เงื่อนไขชำระเงิน: ${input.paymentTerms || "ตามรอบผลงาน"}`,
+        },
+      });
+    }
+
+    // Delete removed work packages (that have no material requests)
+    const idsToDelete = existing.workPackages
+      .filter((wp) => !keepIds.has(wp.id))
+      .map((wp) => wp.id);
+    if (idsToDelete.length > 0) {
+      await tx.workPackage.deleteMany({
+        where: { id: { in: idsToDelete }, projectId },
+      });
+    }
+
+    // Update existing or create new work packages
+    const existingById = new Map(existing.workPackages.map((wp) => [wp.id, wp]));
+    for (let i = 0; i < input.packages.length; i++) {
+      const pkg = input.packages[i];
+      const pkgCode = `WP-${input.type}-${String(i + 1).padStart(2, "0")}`;
+      const existingPkg = pkg.id ? existingById.get(pkg.id) : undefined;
+
+      if (existingPkg) {
+        await tx.workPackage.update({
+          where: { id: existingPkg.id },
+          data: {
+            code: pkgCode,
+            name: pkg.name,
+            zone: pkg.zone || `Zone ${String.fromCharCode(65 + i)}`,
+            target: pkg.target || 100,
+            unit: pkg.unit || "เมตร",
+            weight: pkg.weight || 100,
+            status:
+              existingPkg.status === WorkPackageStatus.COMPLETED
+                ? WorkPackageStatus.COMPLETED
+                : pkg.siteStatus === "ready"
+                ? WorkPackageStatus.IN_PROGRESS
+                : WorkPackageStatus.PENDING,
+            notes: pkg.crew ? `ทีมช่าง: ${pkg.crew} (${pkg.crewContact || "—"})` : null,
+            formDetails: buildPackageFormDetails(pkg),
+          },
+        });
+
+        if (pkg.plan && pkg.plan.length > 0) {
+          const existingTaskByCode = new Map(existingPkg.tasks.map((t) => [t.code, t]));
+          for (let idx = 0; idx < pkg.plan.length; idx++) {
+            const item = pkg.plan[idx];
+            const foundTask = existingTaskByCode.get(item.code);
+            if (foundTask) {
+              await tx.task.update({
+                where: { id: foundTask.id },
+                data: {
+                  name: item.title,
+                  stepIndex: idx + 1,
+                  plannedStart: item.start ? new Date(item.start) : null,
+                  plannedEnd: item.end ? new Date(item.end) : null,
+                  dependsOn: item.predecessor ? [item.predecessor] : [],
+                  isGate: item.type === "Hold Point",
+                  gateCode: item.type === "Hold Point" ? item.code : null,
+                  notes: JSON.stringify({
+                    type: item.type,
+                    responsible: item.responsible,
+                    duration: item.duration,
+                  }),
+                },
+              });
+            }
+          }
+        }
+      } else {
+        const createdPkg = await tx.workPackage.create({
+          data: {
+            projectId,
+            code: pkgCode,
+            name: pkg.name,
+            zone: pkg.zone || `Zone ${String.fromCharCode(65 + i)}`,
+            target: pkg.target || 100,
+            unit: pkg.unit || "เมตร",
+            weight: pkg.weight || 100,
+            status: pkg.siteStatus === "ready" ? WorkPackageStatus.IN_PROGRESS : WorkPackageStatus.PENDING,
+            notes: pkg.crew ? `ทีมช่าง: ${pkg.crew} (${pkg.crewContact || "—"})` : null,
+            formDetails: buildPackageFormDetails(pkg),
+          },
+        });
+
+        const planItems =
+          pkg.plan && pkg.plan.length > 0
+            ? pkg.plan.map((item) => ({
+                code: item.code,
+                title: item.title,
+                type: item.type,
+                responsible: item.responsible,
+                duration: item.duration,
+                start: item.start,
+                end: item.end,
+                predecessor: item.predecessor,
+                isGate: item.type === "Hold Point",
+                gateCode: item.type === "Hold Point" ? item.code : null,
+              }))
+            : defaultPlan(template, startStr);
+
+        for (let idx = 0; idx < planItems.length; idx++) {
+          const item = planItems[idx];
+          await tx.task.create({
+            data: {
+              projectId,
+              packageId: createdPkg.id,
+              code: item.code,
+              name: item.title,
+              stepIndex: idx + 1,
+              status: TaskStatus.PENDING,
+              plannedStart: item.start ? new Date(item.start) : null,
+              plannedEnd: item.end ? new Date(item.end) : null,
+              dependsOn: item.predecessor ? [item.predecessor] : [],
+              isGate: item.isGate,
+              gateCode: item.gateCode,
+              notes: JSON.stringify({
+                type: item.type,
+                responsible: item.responsible,
+                duration: item.duration,
+              }),
+            },
+          });
+        }
+      }
+    }
+
+    // Replace managed project members cleanly
+    const managedRoles = Object.values(roleMapping);
+    await tx.projectMember.deleteMany({
+      where: { projectId, roleInProject: { in: managedRoles } },
+    });
+
+    const seenUsers = new Set<string>();
+    for (const [key, userId] of Object.entries(input.personnel)) {
+      if (userId && roleMapping[key] && !seenUsers.has(userId)) {
+        seenUsers.add(userId);
+        await tx.projectMember.upsert({
+          where: { projectId_userId: { projectId, userId } },
+          update: { roleInProject: roleMapping[key] },
+          create: {
+            projectId,
+            userId,
+            roleInProject: roleMapping[key],
+          },
+        });
+      }
+    }
+
+    await tx.auditLog.create({
+      data: {
+        userId: session.user.id,
+        projectId,
+        entityId: projectId,
+        action: "PROJECT_UPDATED",
+        data: {
+          title: project.name,
+          reference: project.code,
+          packageCount: input.packages.length,
+          contractNo,
+        },
+      },
+    });
+
+    return project;
+  });
+
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}/edit`);
+  revalidatePath("/dashboard");
+  revalidatePath("/planning");
+
+  return { success: true, projectId: updated.id, projectCode: updated.code };
 }

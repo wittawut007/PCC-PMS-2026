@@ -24,7 +24,14 @@ import {
   Pencil,
   Calendar,
 } from "lucide-react";
-import { createProjectAction, CreateProjectInput } from "@/app/actions/project";
+import { createProjectAction, updateProjectAction, CreateProjectInput } from "@/app/actions/project";
+import type {
+  ProjectForm,
+  WorkPackageItem,
+  WorkPackagePlanItem,
+  WorkPackageQuantity,
+} from "@/lib/project-form";
+export type { WorkPackageItem, WorkPackagePlanItem, WorkPackageQuantity };
 import { formatThaiDate, formatBaht } from "@/lib/utils";
 import { CallyDatePicker } from "@/components/common/CallyDatePicker";
 import { FlowbiteDropdown } from "@/components/common/FlowbiteDropdown";
@@ -44,47 +51,18 @@ interface UserOption {
   role: string;
 }
 
+export interface InitialProjectData {
+  id: string;
+  code: string;
+  version: string;
+  materialLinkedIds: string[];
+  form: ProjectForm;
+}
+
 interface ProjectWizardClientProps {
   initialUsers: UserOption[];
   currentUserRole?: string | null;
-}
-
-export interface WorkPackageQuantity {
-  id: string;
-  kind: string;
-  name: string;
-  qty: number;
-  unit: string;
-  primary: boolean;
-}
-
-export interface WorkPackagePlanItem {
-  code: string;
-  title: string;
-  type: string;
-  responsible: string;
-  duration: number;
-  start: string;
-  end: string;
-  predecessor?: string;
-}
-
-export interface WorkPackageItem {
-  name: string;
-  zone: string;
-  target: number;
-  unit: string;
-  weight: number;
-  siteStatus: string;
-  scope?: string;
-  readyDate?: string;
-  readinessDetail?: string;
-  constraints?: string;
-  quantities: WorkPackageQuantity[];
-  plan: WorkPackagePlanItem[];
-  crew: string;
-  crewContact: string;
-  crewUserId: string;
+  initialProject?: InitialProjectData;
 }
 
 const packageCatalog: Record<string, Array<[string, string, string[]]>> = {
@@ -212,8 +190,11 @@ const formatUserOptionLabel = (u: UserOption) => {
 
 export function ProjectWizardClient({
   initialUsers,
+  initialProject,
 }: ProjectWizardClientProps) {
   const router = useRouter();
+  const isEdit = Boolean(initialProject);
+  const materialLinkedIds = new Set(initialProject?.materialLinkedIds ?? []);
 
   const [step, setStep] = useState<number>(0);
   const [busy, setBusy] = useState<boolean>(false);
@@ -288,31 +269,55 @@ export function ProjectWizardClient({
   };
 
   // Form State
-  const [form, setForm] = useState<{
-    name: string;
-    type: "F" | "RW" | "RWF" | "PT";
-    client: string;
-    location: string;
-    contract: string;
-    contractType: string;
-    paymentTerms: string;
-    value: number;
-    budget: number;
-    start: string;
-    end: string;
-    stagingArea: string;
-    accessRoute: string;
-    readiness: string;
-    packages: WorkPackageItem[];
-    personnel: {
-      pm: string;
-      engineer: string;
-      site: string;
-      qc: string;
-      logistics: string;
-      cost: string;
-    };
-  }>({
+  const [form, setForm] = useState<ProjectForm>(() =>
+    initialProject
+      ? {
+          ...initialProject.form,
+          packages:
+            initialProject.form.packages.length > 0
+              ? initialProject.form.packages
+              : [
+                  {
+                    name: "ชุดงานหลัก",
+                    zone: "พื้นที่หลัก",
+                    target: 100,
+                    unit: "เมตร",
+                    weight: 100,
+                    siteStatus: "ready",
+                    scope: "",
+                    readyDate: "",
+                    readinessDetail: "",
+                    constraints: "",
+                    quantities: [
+                      {
+                        id: "q-1",
+                        kind: "other",
+                        name: "รายการหลัก",
+                        qty: 100,
+                        unit: "เมตร",
+                        primary: true,
+                      },
+                    ],
+                    plan: defaultPlan(
+                      getTemplateForWorkType(initialProject.form.type),
+                      initialProject.form.start || "2026-10-01"
+                    ).map((t) => ({
+                      code: t.code,
+                      title: t.title,
+                      type: t.type,
+                      responsible: "ยังไม่ระบุ",
+                      duration: t.duration,
+                      start: t.start,
+                      end: t.end,
+                      predecessor: t.predecessor,
+                    })),
+                    crew: "",
+                    crewContact: "",
+                    crewUserId: "",
+                  },
+                ],
+        }
+      : {
     name: "",
     type: "F",
     client: "",
@@ -372,7 +377,8 @@ export function ProjectWizardClient({
       logistics: "",
       cost: "",
     },
-  });
+  }
+  );
 
   // Modals state for Step 2
   const [editingPackageIndex, setEditingPackageIndex] = useState<number | null>(null);
@@ -600,6 +606,11 @@ export function ProjectWizardClient({
 
   const handleRemovePackage = (index: number) => {
     if (form.packages.length <= 1) return;
+    const target = form.packages[index];
+    if (target?.id && materialLinkedIds.has(target.id)) {
+      setErrorMsg(`ไม่สามารถลบชุดงาน "${target.name}" ได้ เนื่องจากมีคำขอเบิกวัสดุผูกอยู่แล้ว`);
+      return;
+    }
     setForm((prev) => ({
       ...prev,
       packages: prev.packages.filter((_, i) => i !== index),
@@ -756,12 +767,19 @@ export function ProjectWizardClient({
         accessRoute: form.accessRoute,
         readiness: form.readiness,
         packages: form.packages.map((p) => ({
+          id: p.id,
           name: p.name,
           zone: p.zone,
           target: Number(p.target),
           unit: p.unit,
           weight: Number(p.weight),
           siteStatus: p.siteStatus,
+          scope: p.scope,
+          readyDate: p.readyDate,
+          readinessDetail: p.readinessDetail,
+          constraints: p.constraints,
+          quantities: p.quantities,
+          plan: p.plan,
           crew: p.crew,
           crewContact: p.crewContact,
           crewUserId: p.crewUserId,
@@ -769,12 +787,20 @@ export function ProjectWizardClient({
         personnel: form.personnel,
       };
 
-      const res = await createProjectAction(payload);
+      const res = initialProject
+        ? await updateProjectAction(initialProject.id, initialProject.version, payload)
+        : await createProjectAction(payload);
       if (res?.success) {
         router.push(`/projects/${res.projectId}`);
+        router.refresh();
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการสร้างโครงการ";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : isEdit
+          ? "เกิดข้อผิดพลาดในการบันทึกการแก้ไขโครงการ"
+          : "เกิดข้อผิดพลาดในการสร้างโครงการ";
       setErrorMsg(msg);
       setShowConfirmModal(false);
       setBusy(false);
@@ -785,7 +811,7 @@ export function ProjectWizardClient({
     { title: "ข้อมูลทั่วไป", desc: "ข้อมูลโครงการ สัญญา และงบประมาณ" },
     { title: "พื้นที่และชุดงาน", desc: "กำหนดโซน ชุดงาน และน้ำหนักงาน" },
     { title: "ทีมและผู้รับผิดชอบ", desc: "ระบุบุคลากรและทีมช่างแต่ละชุดงาน" },
-    { title: "ตรวจทาน", desc: "ตรวจสอบข้อมูลก่อนสร้างโครงการ" },
+    { title: "ตรวจทาน", desc: isEdit ? "ตรวจสอบข้อมูลก่อนบันทึกการแก้ไข" : "ตรวจสอบข้อมูลก่อนสร้างโครงการ" },
   ];
 
   const assignedPersonnelCount = Object.values(form.personnel).filter(Boolean).length;
@@ -840,10 +866,10 @@ export function ProjectWizardClient({
             <div
               key={st.title}
               onClick={() => {
-                if (isDone) setStep(i);
+                if (isDone || isEdit) setStep(i);
               }}
               className={`rounded-2xl p-4 sm:p-5 border transition-all ${
-                isDone ? "cursor-pointer" : ""
+                isDone || isEdit ? "cursor-pointer" : ""
               } ${
                 isActive
                   ? "border-[#70A5F9] bg-white shadow-xs"
@@ -1828,7 +1854,9 @@ export function ProjectWizardClient({
                   </div>
                   <div>
                     <dt>รหัสโครงการ</dt>
-                    <dd className="text-[#596780]">ระบบกำหนดเมื่อสร้างโครงการ</dd>
+                    <dd className="text-[#596780]">
+                      {initialProject?.code || "ระบบกำหนดเมื่อสร้างโครงการ"}
+                    </dd>
                   </div>
                   <div>
                     <dt>ผู้ว่าจ้าง / ลูกค้า</dt>
@@ -2662,7 +2690,9 @@ export function ProjectWizardClient({
                   color: "#ffffff",
                 }}
               >
-                <span>{step === 3 ? "สร้างโครงการ" : "ถัดไป"}</span>
+                <span>
+                  {step === 3 ? (isEdit ? "บันทึกการแก้ไข" : "สร้างโครงการ") : "ถัดไป"}
+                </span>
                 {step === 3 ? (
                   <Check className="w-4 h-4" />
                 ) : (
@@ -2673,10 +2703,10 @@ export function ProjectWizardClient({
 
             <div className="text-right pt-1">
               <Link
-                href="/projects"
+                href={initialProject ? `/projects/${initialProject.id}` : "/projects"}
                 className="text-xs text-[#64748B] hover:text-[#0D255B] hover:underline"
               >
-                กลับรายการโครงการ
+                {initialProject ? "กลับหน้ารายละเอียดโครงการ" : "กลับรายการโครงการ"}
               </Link>
             </div>
           </div>
@@ -3197,7 +3227,7 @@ export function ProjectWizardClient({
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-[#E4EAF4] space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between pb-3 border-b border-[#F0F4FA]">
               <h2 className="text-base font-bold text-[#0D255B]">
-                ยืนยันการสร้างโครงการ
+                {isEdit ? "ยืนยันการบันทึกการแก้ไขโครงการ" : "ยืนยันการสร้างโครงการ"}
               </h2>
               <button
                 onClick={() => setShowConfirmModal(false)}
@@ -3208,7 +3238,9 @@ export function ProjectWizardClient({
             </div>
 
             <p className="text-xs text-[#596780]">
-              ต้องการสร้างโครงการด้วยข้อมูลที่ตรวจทานแล้วหรือไม่?
+              {isEdit
+                ? "ต้องการบันทึกการแก้ไขข้อมูลโครงการนี้หรือไม่?"
+                : "ต้องการสร้างโครงการด้วยข้อมูลที่ตรวจทานแล้วหรือไม่?"}
             </p>
 
             <div className="bg-[#EDF5FF] rounded-xl p-3 border border-[#D9E7F9]">
@@ -3240,7 +3272,9 @@ export function ProjectWizardClient({
             </div>
 
             <div className="bg-[#FFFDF5] border border-[#FCEECF] rounded-xl p-3 text-[11px] text-[#965500]">
-              ระบบจะสร้างโครงการพร้อมโครงสร้าง WBS สัญญา และทีมงานในฐานข้อมูลจริง โครงการจะเริ่มในสถานะกำลังดำเนินงาน
+              {isEdit
+                ? "ระบบจะอัปเดตข้อมูลโครงการ สัญญา ชุดงาน และทีมงานในฐานข้อมูลจริง"
+                : "ระบบจะสร้างโครงการพร้อมโครงสร้าง WBS สัญญา และทีมงานในฐานข้อมูลจริง โครงการจะเริ่มในสถานะกำลังดำเนินงาน"}
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#F0F4FA]">
@@ -3266,7 +3300,7 @@ export function ProjectWizardClient({
                   <span>กำลังบันทึก...</span>
                 ) : (
                   <>
-                    <span>ยืนยันสร้างโครงการ</span>
+                    <span>{isEdit ? "ยืนยันบันทึกการแก้ไข" : "ยืนยันสร้างโครงการ"}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}

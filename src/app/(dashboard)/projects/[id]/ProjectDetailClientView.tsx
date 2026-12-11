@@ -27,6 +27,7 @@ import {
   Coins,
   Receipt,
   FileCheck,
+  Pencil,
 } from "lucide-react";
 import type { SerializedProject } from "@/app/actions/planning";
 import { GanttChart } from "@/components/planning/GanttChart";
@@ -150,6 +151,7 @@ interface ProjectDetailClientViewProps {
   photosData: ProjectPhotosData;
   historyData: ProjectHistoryData;
   initialTab?: string;
+  canEdit?: boolean;
 }
 
 export function ProjectDetailClientView({
@@ -163,6 +165,7 @@ export function ProjectDetailClientView({
   photosData,
   historyData,
   initialTab = "overview",
+  canEdit = false,
 }: ProjectDetailClientViewProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<string>(initialTab);
@@ -217,6 +220,15 @@ export function ProjectDetailClientView({
         </div>
 
         <div className="flex items-center gap-2">
+          {canEdit && (
+            <Link
+              href={`/projects/${project.id}/edit`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-[#075DD8] hover:bg-[#064BB0] px-3.5 py-2 rounded-lg transition-colors shadow-xs"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>แก้ไขโครงการ</span>
+            </Link>
+          )}
           <Link
             href="/projects"
             className="text-xs font-semibold text-[#596780] hover:text-[#0D255B] px-3.5 py-2 rounded-lg border border-[#E4EAF4] bg-white hover:bg-[#F5F8FC] transition-colors"

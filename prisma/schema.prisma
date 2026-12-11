@@ -79,6 +79,7 @@ model Project {
   startDate        DateTime?         @map("start_date")
   targetDate       DateTime?         @map("target_date")
   notes            String?
+  formDetails      Json?             @map("form_details")
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")
   auditLogs        AuditLog[]
@@ -128,6 +129,7 @@ model WorkPackage {
   weight           Decimal           @db.Decimal(8, 3)
   status           WorkPackageStatus @default(PENDING)
   notes            String?
+  formDetails      Json?             @map("form_details")
   createdAt        DateTime          @default(now()) @map("created_at")
   updatedAt        DateTime          @updatedAt @map("updated_at")
   drawings         Drawing[]

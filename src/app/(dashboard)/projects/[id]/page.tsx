@@ -14,6 +14,7 @@ import {
   ProjectDetailData,
 } from "./ProjectDetailClientView";
 import { formatThaiDate, workTypeLabel, projectStatusLabel } from "@/lib/utils";
+import { canManageProjects, type ProjectForm } from "@/lib/project-form";
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>;
@@ -272,13 +273,15 @@ export default async function ProjectDetailPage({
     },
   ];
 
+  const formExtra = (dbProject.formDetails ?? {}) as Partial<ProjectForm>;
+
   const projectData: ProjectDetailData = {
     id: dbProject.id,
     code: dbProject.code,
     name: dbProject.name,
     clientName: dbProject.clientName || "บริษัทลูกค้าตัวอย่าง จำกัด",
     contractNo: dbProject.contractNo || "PO-2026-08892",
-    contractType: "จัดหาพร้อมติดตั้ง (Turnkey)",
+    contractType: formExtra.contractType || "จัดหาพร้อมติดตั้ง (Turnkey)",
     workType: dbProject.workType,
     workTypeLabel: workTypeLabel[dbProject.workType] || "งานเสารั้ว แผ่นรั้ว ทับหลัง",
     status: isDraft ? "draft" : "active",
@@ -286,13 +289,13 @@ export default async function ProjectDetailPage({
     startDate: formatThaiDate(dbProject.startDate),
     targetDate: formatThaiDate(dbProject.targetDate),
     siteAddress: dbProject.siteAddress || "นิคมอุตสาหกรรมบางปะอิน",
-    stagingArea: "Staging Area 1 · โซน A",
-    accessRoute: "ประตู 2 ฝั่งทิศตะวันออก รถเทรลเลอร์ 10 ล้อเข้าได้",
-    readiness: "ปรับระดับดินเรียบร้อย มีหมุดแนวเขตชัดเจน",
+    stagingArea: formExtra.stagingArea || "Staging Area 1 · โซน A",
+    accessRoute: formExtra.accessRoute || "ประตู 2 ฝั่งทิศตะวันออก รถเทรลเลอร์ 10 ล้อเข้าได้",
+    readiness: dbProject.notes || "ปรับระดับดินเรียบร้อย มีหมุดแนวเขตชัดเจน",
     contractValue,
-    budget,
+    budget: formExtra.budget ?? budget,
     actualCost,
-    paymentTerms: "แบ่งงวดตามผลงาน QC 4 งวด",
+    paymentTerms: formExtra.paymentTerms || "แบ่งงวดตามผลงาน QC 4 งวด",
     teamDescription: "PM / วิศวกรหน้างาน / QC",
     personnel: {
       pm: pmMember,
@@ -326,6 +329,7 @@ export default async function ProjectDetailPage({
       photosData={photosData}
       historyData={historyData}
       initialTab={initialTab}
+      canEdit={canManageProjects(session.user.role)}
     />
   );
 }
