@@ -53,27 +53,75 @@ export interface ActivityDashboardItem {
   href: string;
 }
 
+export interface DashboardStats {
+  taskCounts: { completed: number; active: number; pending: number };
+  materials: {
+    total: number;
+    stocked: number;
+    pending: number;
+    shortage: number;
+    unitLines: string[];
+  };
+  transport: {
+    today: number;
+    thisWeek: number;
+    transporting: number;
+    planned: number;
+    delivered: number;
+  };
+  installation: {
+    workingPackages: number;
+    qcApproved: number;
+    qcPending: number;
+    openNcr: number;
+  };
+  todayActivitiesCount: number;
+}
+
 interface DashboardClientViewProps {
   initialProjects: ProjectDashboardItem[];
   initialTrips: TripDashboardItem[];
   initialActivities: ActivityDashboardItem[];
   todayStr?: string;
   formattedTodayThai?: string;
+  formattedTimeThai?: string;
+  stats?: DashboardStats;
 }
 
 export function DashboardClientView({
   initialProjects,
   initialTrips,
   initialActivities,
-  todayStr = "2026-11-05",
-  formattedTodayThai = "5 พ.ย. 2569",
+  todayStr,
+  formattedTodayThai,
+  formattedTimeThai,
+  stats,
 }: DashboardClientViewProps) {
+  const now = new Date();
+  const effectiveTodayStr = todayStr || now.toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
+  const effectiveFormattedTodayThai =
+    formattedTodayThai ||
+    now.toLocaleDateString("th-TH", {
+      timeZone: "Asia/Bangkok",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  const effectiveFormattedTimeThai =
+    formattedTimeThai ||
+    now.toLocaleTimeString("th-TH", {
+      timeZone: "Asia/Bangkok",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  const buddhistYear = Number(effectiveTodayStr.slice(0, 4)) + 543;
   const [period, setPeriod] = useState<"year" | "month" | "all">("year");
 
   // Determine date bounds based on selected period
   const [periodStart, periodEnd] = useMemo(() => {
-    const year = todayStr.slice(0, 4);
-    const month = todayStr.slice(0, 7);
+    const year = effectiveTodayStr.slice(0, 4);
+    const month = effectiveTodayStr.slice(0, 7);
     if (period === "year") return [`${year}-01-01`, `${year}-12-31`];
     if (period === "month") {
       const [y, m] = month.split("-").map(Number);
@@ -81,13 +129,13 @@ export function DashboardClientView({
       return [`${month}-01`, endDay];
     }
     return ["", ""];
-  }, [period, todayStr]);
+  }, [period, effectiveTodayStr]);
 
   // Filter projects by period bounds
   const visibleProjects = useMemo(() => {
     return initialProjects.filter((p) => {
-      if (periodStart && p.end < periodStart) return false;
-      if (periodEnd && p.start > periodEnd) return false;
+      if (periodStart && p.end && p.end < periodStart) return false;
+      if (periodEnd && p.start && p.start > periodEnd) return false;
       return true;
     });
   }, [initialProjects, periodStart, periodEnd]);
@@ -104,7 +152,7 @@ export function DashboardClientView({
     visibleProjects.forEach((p) => {
       if (p.status === "closed") {
         closed++;
-      } else if (p.end && p.end < todayStr && p.progress.qc < 100) {
+      } else if (p.end && p.end < effectiveTodayStr && p.progress.qc < 100) {
         // Late if past end date and not fully QC approved
         late++;
       } else if (p.status === "active") {
@@ -115,7 +163,7 @@ export function DashboardClientView({
     });
 
     return { active, waiting, late, closed };
-  }, [visibleProjects, todayStr]);
+  }, [visibleProjects, effectiveTodayStr]);
 
   // Donut chart segments
   const statusRows = [
@@ -147,8 +195,8 @@ export function DashboardClientView({
     return Math.round((sum / total) * 10) / 10;
   }, [visibleProjects, total]);
 
-  // Tasks counts: in demo, completed: 40, active: 4, pending: 39
-  const taskCounts = { completed: 40, active: 4, pending: 39 };
+  // Tasks counts from DB
+  const taskCounts = stats?.taskCounts ?? { completed: 0, active: 0, pending: 0 };
 
   // Financial calculations
   const totalBudget = useMemo(
@@ -169,23 +217,25 @@ export function DashboardClientView({
   const remainingPct = Math.max(0, 100 - usedPct);
 
   // Material summary
-  const materialCount = 4;
-  const materialStocked = 0;
-  const materialPending = 4;
-  const materialShortage = 0;
+  const materialCount = stats?.materials.total ?? 0;
+  const materialStocked = stats?.materials.stocked ?? 0;
+  const materialPending = stats?.materials.pending ?? 0;
+  const materialShortage = stats?.materials.shortage ?? 0;
+  const materialUnitLines = stats?.materials.unitLines ?? [];
 
   // Transport summary
-  const todayTripsCount = 0;
-  const thisWeekTripsCount = 0;
-  const transportingCount = 0;
-  const plannedCount = 3;
-  const deliveredCount = 4;
+  const todayTripsCount = stats?.transport.today ?? 0;
+  const thisWeekTripsCount = stats?.transport.thisWeek ?? 0;
+  const transportingCount = stats?.transport.transporting ?? 0;
+  const plannedCount = stats?.transport.planned ?? 0;
+  const deliveredCount = stats?.transport.delivered ?? 0;
 
   // Installation & QC
-  const workingPackagesCount = 3;
-  const qcApprovedCount = 1;
-  const qcPendingCount = 0;
-  const openNcrCount = 0;
+  const workingPackagesCount = stats?.installation.workingPackages ?? 0;
+  const qcApprovedCount = stats?.installation.qcApproved ?? 0;
+  const qcPendingCount = stats?.installation.qcPending ?? 0;
+  const openNcrCount = stats?.installation.openNcr ?? 0;
+  const todayActivitiesCount = stats?.todayActivitiesCount ?? 0;
 
   // Format date helper
   const formatThaiDate = (dateString?: string) => {
@@ -201,7 +251,7 @@ export function DashboardClientView({
   };
 
   const getStatusBadge = (p: ProjectDashboardItem) => {
-    const isLate = p.status !== "closed" && p.end && p.end < todayStr && p.progress.qc < 100;
+    const isLate = p.status !== "closed" && p.end && p.end < effectiveTodayStr && p.progress.qc < 100;
     if (isLate) return <span className="badge red">ล่าช้า</span>;
     if (p.status === "active") return <span className="badge green">กำลังดำเนินงาน</span>;
     if (p.status === "draft") return <span className="badge gray">ร่าง</span>;
@@ -228,7 +278,7 @@ export function DashboardClientView({
         </div>
 
         <div className="hd-heading-actions">
-          <small className="hd-updated">แสดงผล ณ {formattedTodayThai} 00:15</small>
+          <small className="hd-updated">แสดงผล ณ {effectiveFormattedTodayThai} {effectiveFormattedTimeThai}</small>
           <label
             className="hd-period-control"
             title="เลือกช่วงดำเนินงานโครงการ ข้อมูลสรุปเป็นยอดสะสมปัจจุบัน"
@@ -240,7 +290,7 @@ export function DashboardClientView({
               value={period}
               onChange={(e) => setPeriod(e.target.value as "year" | "month" | "all")}
             >
-              <option value="year">ปี 2569 (1 ม.ค. – 31 ธ.ค.)</option>
+              <option value="year">ปี {buddhistYear} (1 ม.ค. – 31 ธ.ค.)</option>
               <option value="month">เดือนปัจจุบัน</option>
               <option value="all">ทุกช่วงเวลา</option>
             </select>
@@ -492,8 +542,11 @@ export function DashboardClientView({
             {materialCount} <small>รายการตาม BOM</small>
           </div>
           <div className="hd-unit-lines">
-            <small>ต้องใช้ 600 แผ่น · คลังยืนยัน 362 แผ่น</small>
-            <small>ต้องใช้ 200 ชุด · คลังยืนยัน 100 ชุด</small>
+            {materialUnitLines.length > 0 ? (
+              materialUnitLines.map((line) => <small key={line}>{line}</small>)
+            ) : (
+              <small>ยังไม่มีรายการวัสดุตาม BOM ในระบบ</small>
+            )}
           </div>
 
           <div className="hd-stat-list">
@@ -691,14 +744,16 @@ export function DashboardClientView({
           </div>
 
           <p className="section-caption">
-            ไม่มีเที่ยวขนส่งวันนี้ · แสดงเที่ยวล่าสุดในขอบเขตที่เลือก
+            {todayTripsCount > 0
+              ? `มี ${todayTripsCount} เที่ยวขนส่งวันนี้ · แสดงเที่ยวล่าสุดในระบบ`
+              : "ไม่มีเที่ยวขนส่งวันนี้ · แสดงเที่ยวล่าสุดในระบบ"}
           </p>
 
           {/* Map Preview */}
           <div className="hd-map">
             <div className="hd-map-fallback">
               <MapPin className="w-5 h-5 text-[#6584ac]" />
-              <span>เส้นทางพิกัดตัวอย่าง</span>
+              <span>เส้นทางขนส่งโรงงาน PCC → หน้างาน</span>
               <a
                 href="https://www.google.com/maps/dir/?api=1&origin=16.476969%2C%20102.774242&destination=14.204000%2C%20100.615000&travelmode=driving"
                 target="_blank"
@@ -710,27 +765,31 @@ export function DashboardClientView({
             </div>
           </div>
           <small className="hd-map-status" role="status">
-            Google Maps · เส้นทางพิกัดเดโม A → B · ไม่มี GPS รถจริง
+            Google Maps · พิกัดต้นทาง-ปลายทาง · ไม่มี GPS รถจริง
           </small>
 
           {/* Trip List */}
           <div className="hd-trip-list">
-            {initialTrips.slice(0, 3).map((trip) => (
-              <Link
-                key={trip.id}
-                href={`/transport`}
-                className="flex items-center gap-2"
-              >
-                <span className="hd-trip-dot" />
-                <div>
-                  <b>{trip.id}</b>
-                  <small>
-                    {trip.projectName} · {formatThaiDate(trip.eta)}
-                  </small>
-                </div>
-                {getTripBadge(trip.status)}
-              </Link>
-            ))}
+            {initialTrips.length > 0 ? (
+              initialTrips.slice(0, 3).map((trip) => (
+                <Link
+                  key={trip.id}
+                  href={`/transport`}
+                  className="flex items-center gap-2"
+                >
+                  <span className="hd-trip-dot" />
+                  <div>
+                    <b>{trip.id}</b>
+                    <small>
+                      {trip.projectName} · {formatThaiDate(trip.eta)}
+                    </small>
+                  </div>
+                  {getTripBadge(trip.status)}
+                </Link>
+              ))
+            ) : (
+              <p className="text-xs text-[#64748b] py-2">ยังไม่มีเที่ยวขนส่งในระบบ</p>
+            )}
           </div>
         </section>
 
@@ -746,22 +805,30 @@ export function DashboardClientView({
             </Link>
           </div>
 
-          <p className="section-caption">วันนี้ยังไม่มีกิจกรรมบันทึกใหม่</p>
+          <p className="section-caption">
+            {todayActivitiesCount > 0
+              ? `วันนี้มีกิจกรรมบันทึกใหม่ ${todayActivitiesCount} รายการ`
+              : "วันนี้ยังไม่มีกิจกรรมบันทึกใหม่"}
+          </p>
           <h3 className="hd-recent-label">กิจกรรมล่าสุด</h3>
 
           <div className="hd-activity">
-            {initialActivities.slice(0, 5).map((act) => (
-              <Link key={act.id} href={act.href}>
-                <i />
-                <div>
-                  <small>{act.createdAt}</small>
-                  <b>{act.title}</b>
-                  <small>
-                    {act.projectName} · {act.id}
-                  </small>
-                </div>
-              </Link>
-            ))}
+            {initialActivities.length > 0 ? (
+              initialActivities.slice(0, 5).map((act) => (
+                <Link key={act.id} href={act.href}>
+                  <i />
+                  <div>
+                    <small>{act.createdAt}</small>
+                    <b>{act.title}</b>
+                    <small>
+                      {act.projectName} · {act.id}
+                    </small>
+                  </div>
+                </Link>
+              ))
+            ) : (
+              <p className="text-xs text-[#64748b] py-2">ยังไม่มีประวัติกิจกรรมในระบบ</p>
+            )}
           </div>
         </section>
       </div>
@@ -771,7 +838,7 @@ export function DashboardClientView({
         <ShieldCheck className="w-4 h-4 text-[#64748b] flex-shrink-0" />
         <span>
           ข้อมูลเฉพาะโครงการตามสิทธิ์ · ความก้าวหน้าแยกผลงานทำแล้วและผ่าน QC ·
-          วันที่วันนี้ {formattedTodayThai}
+          วันที่วันนี้ {effectiveFormattedTodayThai}
         </span>
       </div>
     </section>

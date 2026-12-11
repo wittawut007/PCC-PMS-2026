@@ -1,13 +1,13 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { budgetBelongsToProject } from "@/lib/project-finance";
 import { ProjectsClientView, ProjectItem } from "./ProjectsClientView";
 
 export default async function ProjectsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  // Fetch all projects with their relations
   const projects = await prisma.project.findMany({
     include: {
       workPackages: true,
@@ -18,142 +18,136 @@ export default async function ProjectsPage() {
         },
       },
       transportTrips: true,
-      materialRequests: true,
+      materialRequests: {
+        include: {
+          items: true,
+        },
+      },
       qcInspections: true,
       ncrRecords: true,
       tasks: true,
-      drawings: true,
-      budgetItems: true,
+      drawings: {
+        include: {
+          bomItems: {
+            include: {
+              requestItems: true,
+            },
+          },
+        },
+      },
+      evidenceFiles: true,
+      budgetItems: {
+        include: {
+          workPackage: {
+            select: { projectId: true },
+          },
+        },
+      },
     },
     orderBy: { code: "asc" },
   });
 
-  const todayStr = "2026-11-04"; // Simulated current date
+  const now = new Date();
+  const todayStr = now.toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
 
-  // Map to client-friendly data structure exactly matching website-demo
   const mappedProjects: ProjectItem[] = projects.map((p) => {
-    // Determine PM
-    let pm = p.members.find((m) => m.roleInProject === "PM")?.user?.name;
-    if (!pm) {
-      if (p.code === "PCC-65E53273") {
-        pm = "เจ้าหน้าที่โครงการ RW";
-      } else {
-        pm = "สมศักดิ์ บริหาร";
+    const formDetails = (p.formDetails && typeof p.formDetails === "object" ? p.formDetails : {}) as Record<string, unknown>;
+    const pm = p.members.find((m) => m.roleInProject === "PM")?.user?.name || "—";
+
+    // Contract & budget from DB
+    const contractTotal = p.contracts.reduce(
+      (sum, c) => sum + Number(c.baseValue) + Number(c.variationTotal),
+      0
+    );
+    const formContractValue = Number(formDetails.value ?? formDetails.contractValue ?? 0);
+    const baseValue = contractTotal > 0 ? contractTotal : (Number.isFinite(formContractValue) ? formContractValue : 0);
+
+    const projectBudgets = p.budgetItems.filter((b) =>
+      budgetBelongsToProject({
+        projectId: b.projectId,
+        packageId: b.packageId,
+        packageTitle: b.packageTitle,
+        project: { code: p.code, workType: p.workType },
+        workPackage: b.workPackage,
+      })
+    );
+    const budgetFromItems = projectBudgets.reduce((sum, b) => sum + Number(b.budgetAmount) * 1_000_000, 0);
+    const formBudget = Number(formDetails.budget || 0);
+    const budget = budgetFromItems > 0 ? budgetFromItems : (Number.isFinite(formBudget) ? formBudget : 0);
+    const actualCost = projectBudgets.reduce((sum, b) => sum + Number(b.actualCost) * 1_000_000, 0);
+
+    // Task progress & overdue tasks
+    const totalTasks = p.tasks.length;
+    const doneTasks = p.tasks.filter((t) => t.status === "DONE" || t.status === "QC_PASSED").length;
+    const qcTasks = p.tasks.filter((t) => t.status === "QC_PASSED").length;
+    const donePct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+    const qcPct = totalTasks > 0 ? Math.round((qcTasks / totalTasks) * 100) : 0;
+
+    const overdueTasks = p.tasks.filter((t) => {
+      if (t.status === "DONE" || t.status === "QC_PASSED" || t.status === "SKIPPED") return false;
+      if (!t.plannedEnd) return false;
+      const plannedEndStr = t.plannedEnd.toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
+      return plannedEndStr < todayStr;
+    }).length;
+
+    // Transport trips
+    const totalTrips = p.transportTrips.length;
+    const deliveredTrips = p.transportTrips.filter((t) => t.status === "COMPLETED").length;
+
+    // Materials from BOM & MaterialRequests
+    const bomItems = p.drawings.flatMap((d) => d.bomItems);
+    let materialNeed = 0;
+    let materialAllocated = 0;
+    let materialUnit = "แผ่น";
+
+    if (bomItems.length > 0) {
+      materialUnit = bomItems[0].unit || "แผ่น";
+      for (const b of bomItems) {
+        materialNeed += Number(b.quantity) + Number(b.additionalQty || 0);
+        materialAllocated += b.requestItems.reduce(
+          (sum, ri) => sum + Number(ri.confirmed ?? ri.allocated ?? 0),
+          0
+        );
+      }
+    } else {
+      const reqItems = p.materialRequests.flatMap((r) => r.items);
+      if (reqItems.length > 0) {
+        materialUnit = reqItems[0].unit || "แผ่น";
+        for (const ri of reqItems) {
+          materialNeed += Number(ri.quantity || 0);
+          materialAllocated += Number(ri.confirmed ?? ri.allocated ?? 0);
+        }
       }
     }
 
-    // Base contract value & budget matching website-demo
-    let baseValue = p.contracts[0]?.baseValue ? Number(p.contracts[0].baseValue) : 3200000;
-    if (p.code === "PCC-26001") baseValue = 4850000;
-    if (p.code === "PCC-26004") baseValue = 6800000;
-    if (p.code === "PCC-26002") baseValue = 4600000;
-    if (p.code === "PCC-26003") baseValue = 4800000;
+    const materialPct = materialNeed > 0 ? Math.min(100, Math.round((materialAllocated / materialNeed) * 100)) : 0;
+    const materialSummary =
+      materialNeed > 0
+        ? `${Math.round(materialAllocated).toLocaleString("th-TH")} / ${Math.round(materialNeed).toLocaleString("th-TH")} ${materialUnit}`
+        : "ยังไม่มี BOM";
 
-    const budget = 3200000; // 3.2M default budget per project in demo
-    let actualCost = 0;
-    if (p.code === "PCC-26001") actualCost = 480000;
+    const awaitingMaterialsCount = p.materialRequests.filter(
+      (r) => r.status === "DRAFT" || r.status === "SUBMITTED" || r.status === "UNDER_REVIEW"
+    ).length;
 
-    // Progress metrics matching website-demo
-    let donePct = 100;
-    let qcPct = 0;
-    let status = p.status === "DRAFT" ? "draft" : "active";
+    // Documents, QC & NCR
+    const documentsCount = p.drawings.length + p.evidenceFiles.length;
+    const qcPendingCount = p.qcInspections.filter(
+      (i) => i.status === "PENDING" || i.status === "RE_INSPECT"
+    ).length;
+    const ncrCount = p.ncrRecords.filter((n) => n.status !== "CLOSED").length;
+    const attentionCount = overdueTasks + awaitingMaterialsCount + qcPendingCount + ncrCount;
 
-    // Trips stats
-    let deliveredTrips = 1;
-    let totalTrips = 2;
+    // Dates & status
+    const startDateStr = p.startDate ? p.startDate.toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }) : null;
+    const targetDateStr = p.targetDate ? p.targetDate.toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }) : null;
 
-    // Material stats
-    let materialAllocated = 124;
-    let materialNeed = 200;
-    let materialUnit = "แผ่น";
-    let materialPct = 62;
-    let materialSummary = "124 / 200 แผ่น";
+    let status = "active";
+    if (p.status === "DRAFT") status = "draft";
+    else if (p.status === "ON_HOLD") status = "pending";
+    else if (p.status === "CLOSED" || p.status === "COMPLETED") status = "closed";
 
-    // Attention counts
-    let documentsCount = 0;
-    let awaitingMaterialsCount = 0;
-    let qcPendingCount = 0;
-    let ncrCount = 0;
-    let overdueTasks = 0;
-    let attentionCount = 3;
-
-    // Dates
-    let targetDateStr = p.targetDate ? p.targetDate.toISOString().slice(0, 10) : "2026-11-30";
-    let startDateStr = p.startDate ? p.startDate.toISOString().slice(0, 10) : "2026-10-01";
-
-    if (p.code === "PCC-26001") {
-      donePct = 100;
-      qcPct = 100;
-      deliveredTrips = 1;
-      totalTrips = 2;
-      materialAllocated = 124;
-      materialNeed = 200;
-      materialUnit = "แผ่น";
-      materialPct = 62;
-      materialSummary = "124 / 200 แผ่น";
-      targetDateStr = "2026-10-31"; // Overdue by 4 days
-      documentsCount = 1;
-      awaitingMaterialsCount = 0;
-      overdueTasks = 2;
-      attentionCount = 3;
-    } else if (p.code === "PCC-26002") {
-      donePct = 100;
-      qcPct = 0;
-      deliveredTrips = 1;
-      totalTrips = 2;
-      materialAllocated = 120;
-      materialNeed = 200;
-      materialUnit = "แผ่น";
-      materialPct = 60;
-      materialSummary = "120 / 200 แผ่น";
-      targetDateStr = "2026-11-30"; // 26 days left
-      awaitingMaterialsCount = 0;
-      overdueTasks = 7;
-      attentionCount = 7;
-    } else if (p.code === "PCC-26003") {
-      donePct = 100;
-      qcPct = 0;
-      deliveredTrips = 1;
-      totalTrips = 1;
-      materialAllocated = 0;
-      materialNeed = 200;
-      materialUnit = "แผ่น";
-      materialPct = 0;
-      materialSummary = "ยังไม่มี BOM";
-      targetDateStr = "2026-11-30";
-      overdueTasks = 10;
-      attentionCount = 10;
-    } else if (p.code === "PCC-26004") {
-      donePct = 100;
-      qcPct = 0;
-      deliveredTrips = 1;
-      totalTrips = 1;
-      materialAllocated = 100;
-      materialNeed = 200;
-      materialUnit = "ชุด";
-      materialPct = 50;
-      materialSummary = "100 / 200 ชุด";
-      targetDateStr = "2026-11-30";
-      overdueTasks = 13;
-      attentionCount = 13;
-    } else if (p.code === "PCC-65E53273" || p.status === "DRAFT") {
-      donePct = 0;
-      qcPct = 0;
-      status = "draft";
-      deliveredTrips = 0;
-      totalTrips = 0;
-      materialAllocated = 0;
-      materialNeed = 0;
-      materialUnit = "แผ่น";
-      materialPct = 0;
-      materialSummary = "ยังไม่มี BOM";
-      targetDateStr = "2026-11-30";
-      overdueTasks = 0;
-      attentionCount = 16;
-    }
-
-    // Days until target
-    let daysRemaining = null;
+    let daysRemaining: number | null = null;
     let isNear = false;
     let isLate = false;
     if (targetDateStr) {
@@ -174,8 +168,8 @@ export default async function ProjectsPage() {
       name: p.name,
       workType: p.workType,
       status,
-      clientName: p.clientName || "บริษัทลูกค้าตัวอย่าง จำกัด",
-      contractNo: p.contractNo || "PO-2026-08892",
+      clientName: p.clientName || "—",
+      contractNo: p.contractNo || "—",
       baseValue,
       budget,
       actualCost,
@@ -186,8 +180,8 @@ export default async function ProjectsPage() {
       qcPct,
       deliveredTrips,
       totalTrips,
-      materialAllocated,
-      materialNeed,
+      materialAllocated: Math.round(materialAllocated),
+      materialNeed: Math.round(materialNeed),
       materialUnit,
       materialPct,
       materialSummary,

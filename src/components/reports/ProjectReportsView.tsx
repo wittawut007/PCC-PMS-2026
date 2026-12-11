@@ -50,11 +50,11 @@ export function ProjectReportsView({
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold text-[#132142]">รายงานสรุปโครงการ</h1>
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-[#075DD8] border border-blue-200">
-                {currentProject?.code || "PCC-26001"}
+                {currentProject?.code || "—"}
               </span>
             </div>
             <p className="text-xs text-gray-500 mt-1">
-              {currentProject?.name || "โครงการตัวอย่าง PCC"} · ข้อมูลตัวอย่างสำหรับทบทวน UX/UI
+              {currentProject?.name || "ไม่มีโครงการ"} · รายงานสรุปสถานะโครงการจากระบบ
             </p>
           </div>
 
@@ -134,11 +134,15 @@ export function ProjectReportsView({
             <div className="text-3xl font-extrabold text-rose-600 mt-2">
               {stats.openNcrCount}
             </div>
-            <p className="text-xs text-rose-600 font-semibold mt-1">รอตรวจซ้ำ F08</p>
+            <p className="text-xs text-rose-600 font-semibold mt-1">
+              {stats.openNcrCount > 0 ? "รอแก้ไขและตรวจซ้ำ" : "ไม่มีรายการค้าง"}
+            </p>
           </div>
           <div className="mt-3 flex items-center justify-between text-[11px] text-rose-700 bg-rose-100/60 px-2 py-1 rounded">
-            <span>ระดับ Major</span>
-            <span className="font-bold">NCR-260006</span>
+            <span>สถานะ NCR</span>
+            <span className="font-bold">
+              {stats.openNcrCount > 0 ? `${stats.openNcrCount} รายการเปิดอยู่` : "ปิดครบแล้ว"}
+            </span>
           </div>
         </div>
       </div>

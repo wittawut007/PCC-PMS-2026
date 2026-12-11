@@ -21,8 +21,11 @@ interface OwnerPortalViewProps {
     metrics: {
       qcProgress: number;
       targetDate: string;
+      daysRemaining?: number | null;
+      lastPublishedDate?: string;
       pendingInvoiceAmount: string;
       pendingInvoiceTitle: string;
+      hasPendingInvoice?: boolean;
     };
     progressByCategory: Array<{ name: string; percent: number }>;
     publishedDocuments: Array<{ title: string; revision: string; date: string; fileType: string }>;
@@ -49,7 +52,7 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
               </span>
             </div>
             <p className="text-xs text-gray-500 mt-1">
-              {data.project.name} · อัปเดตที่เผยแพร่ล่าสุด 12 ก.ย. 2569
+              {data.project?.name || "—"} · อัปเดตที่เผยแพร่ล่าสุด {data.metrics.lastPublishedDate || "—"}
             </p>
           </div>
 
@@ -96,7 +99,15 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
           </div>
           <div className="mt-4 flex items-center gap-1.5 text-xs text-blue-700 bg-blue-50 px-2.5 py-1 rounded">
             <Clock className="w-3.5 h-3.5" />
-            <span>เหลืองานอีก 78 วัน</span>
+            <span>
+              {data.metrics.daysRemaining === null || data.metrics.daysRemaining === undefined
+                ? "ยังไม่กำหนดวันส่งมอบ"
+                : data.metrics.daysRemaining > 0
+                ? `เหลืองานอีก ${data.metrics.daysRemaining} วัน`
+                : data.metrics.daysRemaining === 0
+                ? "ครบกำหนดวันนี้"
+                : `เกินกำหนด ${Math.abs(data.metrics.daysRemaining)} วัน`}
+            </span>
           </div>
         </div>
 
@@ -114,8 +125,14 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
           </div>
           <div className="mt-4 flex items-center justify-between text-xs">
             <span className="text-amber-800 font-medium">สถานะ</span>
-            <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-300">
-              รอชำระเงิน
+            <span
+              className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
+                data.metrics.hasPendingInvoice
+                  ? "bg-amber-50 text-amber-700 border-amber-300"
+                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
+              }`}
+            >
+              {data.metrics.hasPendingInvoice ? "รอชำระเงิน" : "ไม่มีงวดค้างชำระ"}
             </span>
           </div>
         </div>
@@ -171,23 +188,31 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {data.publishedDocuments.map((doc, idx) => (
-                  <tr key={idx} className="hover:bg-gray-50">
-                    <td className="py-2.5 px-3 font-semibold text-[#132142] flex items-center gap-2">
-                      <FileText className="w-3.5 h-3.5 text-[#075DD8]" />
-                      <span>{doc.title}</span>
-                    </td>
-                    <td className="py-2.5 px-3 text-gray-600">{doc.revision}</td>
-                    <td className="py-2.5 px-3 text-right">
-                      <button
-                        onClick={() => alert(`เปิดดู ${doc.title}`)}
-                        className="text-[#075DD8] hover:underline font-semibold"
-                      >
-                        ดูไฟล์
-                      </button>
+                {data.publishedDocuments.length > 0 ? (
+                  data.publishedDocuments.map((doc, idx) => (
+                    <tr key={idx} className="hover:bg-gray-50">
+                      <td className="py-2.5 px-3 font-semibold text-[#132142] flex items-center gap-2">
+                        <FileText className="w-3.5 h-3.5 text-[#075DD8]" />
+                        <span>{doc.title}</span>
+                      </td>
+                      <td className="py-2.5 px-3 text-gray-600">{doc.revision}</td>
+                      <td className="py-2.5 px-3 text-right">
+                        <button
+                          onClick={() => alert(`เปิดดู ${doc.title}`)}
+                          className="text-[#075DD8] hover:underline font-semibold"
+                        >
+                          ดูไฟล์
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={3} className="py-4 text-center text-gray-500">
+                      ยังไม่มีเอกสารที่เผยแพร่
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
@@ -204,18 +229,30 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {data.recentPhotos.map((photo, idx) => (
-              <div key={idx} className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                <div className="h-32 rounded bg-blue-50 border border-blue-100 flex flex-col items-center justify-center text-blue-500 mb-2">
-                  <Camera className="w-6 h-6 opacity-60 mb-1" />
-                  <span className="text-[11px] font-semibold">{photo.title}</span>
+            {data.recentPhotos.length > 0 ? (
+              data.recentPhotos.map((photo, idx) => (
+                <div key={idx} className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                  <div className="h-32 rounded bg-blue-50 border border-blue-100 flex flex-col items-center justify-center text-blue-500 mb-2 overflow-hidden">
+                    {photo.image && (photo.image.startsWith("/") || photo.image.startsWith("http")) ? (
+                      <img src={photo.image} alt={photo.title} className="w-full h-full object-cover" />
+                    ) : (
+                      <>
+                        <Camera className="w-6 h-6 opacity-60 mb-1" />
+                        <span className="text-[11px] font-semibold">{photo.title}</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-gray-500">
+                    <span className="font-semibold text-gray-700 truncate">{photo.title}</span>
+                    <span className="shrink-0 ml-2">{photo.date}</span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-gray-500">
-                  <span className="font-semibold text-gray-700">{photo.title}</span>
-                  <span>{photo.date}</span>
-                </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="col-span-full text-xs text-gray-500 py-4 text-center">
+                ยังไม่มีภาพความก้าวหน้าล่าสุด
+              </p>
+            )}
           </div>
         </div>
 
@@ -236,25 +273,33 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {data.billings.map((bill, idx) => (
-                  <tr key={idx} className="hover:bg-gray-50">
-                    <td className="py-3 px-3 font-semibold text-[#132142]">{bill.term}</td>
-                    <td className="py-3 px-3 text-gray-600">{bill.dueDate}</td>
-                    <td className="py-3 px-3 text-center">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                          bill.statusTone === "green"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-300"
-                            : bill.statusTone === "amber"
-                            ? "bg-amber-50 text-amber-700 border border-amber-300 font-bold"
-                            : "bg-gray-100 text-gray-500"
-                        }`}
-                      >
-                        {bill.status}
-                      </span>
+                {data.billings.length > 0 ? (
+                  data.billings.map((bill, idx) => (
+                    <tr key={idx} className="hover:bg-gray-50">
+                      <td className="py-3 px-3 font-semibold text-[#132142]">{bill.term}</td>
+                      <td className="py-3 px-3 text-gray-600">{bill.dueDate}</td>
+                      <td className="py-3 px-3 text-center">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                            bill.statusTone === "green"
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-300"
+                              : bill.statusTone === "amber"
+                              ? "bg-amber-50 text-amber-700 border border-amber-300 font-bold"
+                              : "bg-gray-100 text-gray-500"
+                          }`}
+                        >
+                          {bill.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={3} className="py-4 text-center text-gray-500">
+                      ยังไม่มีข้อมูลงวดเรียกเก็บ
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>

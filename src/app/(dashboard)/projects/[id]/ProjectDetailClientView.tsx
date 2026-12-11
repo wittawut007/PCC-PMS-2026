@@ -372,7 +372,7 @@ export function ProjectDetailClientView({
                     </div>
                     <div className="data-line">
                       <span>จุดลงวัสดุ</span>
-                      <b>{project.stagingArea || "Staging Area 1 · โซน A"}</b>
+                      <b>{project.stagingArea || "—"}</b>
                     </div>
                   </div>
                 </div>

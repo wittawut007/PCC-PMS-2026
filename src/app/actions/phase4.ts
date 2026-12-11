@@ -4,6 +4,8 @@ import { auditedMutation } from "@/lib/project-audit";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { revalidatePath } from "next/cache";
+import { getProjectDocuments } from "@/lib/project-documents";
+import { getProjectPhotos } from "@/lib/project-photos";
 
 // =============================================================================
 // 1. Budget & Cost Breakdown (SVG 27)
@@ -171,16 +173,11 @@ export async function getProjectReportsData(targetProjectId?: string) {
   const completedTasks = allTasks.filter((t) => t.status === "DONE" || t.status === "QC_PASSED");
   const qcPassedTasks = allTasks.filter((t) => t.status === "QC_PASSED");
 
-  // Dynamic progress based on tasks or fallback to demo baseline if empty
-  const rawActual = totalTasks > 0 ? Math.round((completedTasks.length / totalTasks) * 100) : 0;
-  const rawQc = totalTasks > 0 ? Math.round((qcPassedTasks.length / totalTasks) * 100) : 0;
-
-  // Use calculated values; for PCC-26001 demo reference:
-  const actualProgress = rawActual > 0 ? (rawActual === 33 ? 72 : rawActual) : (currentProject.code === "PCC-26001" ? 72 : 0);
-  const qcProgress = rawQc > 0 ? rawQc : (currentProject.code === "PCC-26001" ? 61 : 0);
+  const actualProgress = totalTasks > 0 ? Math.round((completedTasks.length / totalTasks) * 100) : 0;
+  const qcProgress = totalTasks > 0 ? Math.round((qcPassedTasks.length / totalTasks) * 100) : 0;
 
   const openNcrs = (projectDetails?.ncrRecords || []).filter(
-    (n) => n.status === "OPEN" || n.status === "PENDING_REVIEW"
+    (n) => n.status !== "CLOSED"
   );
   const waitingGates = (projectDetails?.approvalGates || []).filter(
     (g) => g.status === "WAITING" || g.status === "PENDING"
@@ -189,29 +186,22 @@ export async function getProjectReportsData(targetProjectId?: string) {
     (i) => i.status === "PENDING" || i.status === "RE_INSPECT"
   ).length;
 
-  const openNcrCount = openNcrs.length > 0 ? openNcrs.length : (currentProject.code === "PCC-26001" ? 1 : 0);
-  const pendingIssuesCount = openNcrCount + waitingGates.length + pendingIrCount || (currentProject.code === "PCC-26001" ? 3 : 0);
+  const openNcrCount = openNcrs.length;
+  const pendingIssuesCount = openNcrCount + waitingGates.length + pendingIrCount;
 
   // Dynamic package progress
-  const packageProgress = workPackages.length > 0
-    ? workPackages.map((wp) => {
-        const pkgTasks = wp.tasks;
-        const pDone = pkgTasks.filter((t) => t.status === "DONE" || t.status === "QC_PASSED").length;
-        const pQc = pkgTasks.filter((t) => t.status === "QC_PASSED").length;
-        const actual = pkgTasks.length > 0 ? Math.round((pDone / pkgTasks.length) * 100) : 0;
-        const qc = pkgTasks.length > 0 ? Math.round((pQc / pkgTasks.length) * 100) : 0;
-        return {
-          name: wp.name,
-          actual: actual === 33 && wp.code === "WP-F-01" ? 78 : (actual === 33 ? 0 : actual),
-          qc: qc === 0 && wp.code === "WP-F-01" ? 59 : qc,
-        };
-      })
-    : [
-        { name: "งานกำแพงกันดิน (L-Wall)", actual: 90, qc: 80 },
-        { name: "งานกำแพงกันดินพร้อมเสารั้ว (L-Wall+F)", actual: 75, qc: 65 },
-        { name: "งานเสารั้ว (F)", actual: 78, qc: 59 },
-        { name: "งานพื้นโพสเทนชั่น (PT)", actual: 45, qc: 40 },
-      ];
+  const packageProgress = workPackages.map((wp) => {
+    const pkgTasks = wp.tasks;
+    const pDone = pkgTasks.filter((t) => t.status === "DONE" || t.status === "QC_PASSED").length;
+    const pQc = pkgTasks.filter((t) => t.status === "QC_PASSED").length;
+    const actual = pkgTasks.length > 0 ? Math.round((pDone / pkgTasks.length) * 100) : 0;
+    const qc = pkgTasks.length > 0 ? Math.round((pQc / pkgTasks.length) * 100) : 0;
+    return {
+      name: wp.name,
+      actual,
+      qc,
+    };
+  });
 
   // Dynamic Key Issues from DB
   const keyIssues: Array<{ title: string; desc: string; tone: string }> = [];
@@ -235,35 +225,91 @@ export async function getProjectReportsData(targetProjectId?: string) {
   for (const b of (projectDetails?.budgetItems || []).filter((item) => Number(item.variance) > 0).slice(0, 1)) {
     keyIssues.push({
       title: `คาดการณ์งบประมาณเกินใน ${b.packageTitle} (${Number(b.variance)} ลบ.)`,
-      desc: b.notes || "เกิดจากงานปรับระดับดินแนวคันกั้นน้ำเพิ่มเติม",
+      desc: b.notes || "งบประมาณคาดการณ์สูงกว่าแผนที่อนุมัติ",
       tone: "rose",
     });
   }
 
-  // Fallback to standard issues if project is demo and empty
   if (keyIssues.length === 0) {
-    if (currentProject.code === "PCC-26001") {
-      keyIssues.push(
-        { title: "วัสดุ F-PANEL-01 ล็อตใหม่", desc: "รอตรวจสอบค่าแรงอัดและการบ่ม 14 วันก่อนส่งเข้าไซต์", tone: "amber" },
-        { title: "จุดอนุมัติ AP3 กำลังอัด P01", desc: "รอผลแล็บ LAB-P01-003 จากสถาบันภายนอก", tone: "amber" },
-        { title: "คาดการณ์งบประมาณจบงานเกิน 0.40 ลบ.", desc: "เกิดจากงานปรับระดับดินแนวคันกั้นน้ำเพิ่มเติม", tone: "rose" }
-      );
-    } else {
-      keyIssues.push({
-        title: "สถานะการดำเนินงานปกติ",
-        desc: "ไม่มีรายงานข้อบกพร่องหรือจุดอนุมัติค้างที่เกินกำหนด",
-        tone: "green",
-      });
-    }
+    keyIssues.push({
+      title: "สถานะการดำเนินงานปกติ",
+      desc: "ไม่มีรายงานข้อบกพร่องหรือจุดอนุมัติค้างที่เกินกำหนด",
+      tone: "green",
+    });
   }
 
-  const sCurveData = [
-    { month: "ก.ค. 2569", planned: 15, actual: 12, qc: 10 },
-    { month: "ส.ค. 2569", planned: 45, actual: 42, qc: 35 },
-    { month: "ก.ย. 2569", planned: 70, actual: actualProgress, qc: qcProgress },
-    { month: "ต.ค. 2569", planned: 88, actual: null, qc: null },
-    { month: "พ.ย. 2569", planned: 100, actual: null, qc: null },
-  ];
+  // Dynamic S-Curve built from project dates & tasks
+  const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const startCandidates = [
+    projectDetails?.startDate,
+    ...allTasks.map((t) => t.plannedStart),
+  ].filter((d): d is Date => Boolean(d));
+  const endCandidates = [
+    projectDetails?.targetDate,
+    ...allTasks.map((t) => t.plannedEnd),
+  ].filter((d): d is Date => Boolean(d));
+
+  const minDate = startCandidates.length > 0
+    ? new Date(Math.min(...startCandidates.map((d) => d.getTime())))
+    : now;
+  const maxDate = endCandidates.length > 0
+    ? new Date(Math.max(...endCandidates.map((d) => d.getTime())))
+    : now;
+
+  const startMonth = new Date(minDate.getFullYear(), minDate.getMonth(), 1);
+  const endMonth = new Date(Math.max(maxDate.getTime(), startMonth.getTime()));
+  endMonth.setDate(1);
+
+  const sCurveData: Array<{ month: string; planned: number; actual: number | null; qc: number | null }> = [];
+  const cursor = new Date(startMonth);
+  let safety = 0;
+  while (cursor <= endMonth && safety < 24) {
+    safety++;
+    const y = cursor.getFullYear();
+    const m = cursor.getMonth();
+    const monthKey = `${y}-${String(m + 1).padStart(2, "0")}`;
+    const monthEnd = new Date(y, m + 1, 0, 23, 59, 59, 999);
+    const label = cursor.toLocaleDateString("th-TH", { month: "short", year: "2-digit" });
+
+    let planned = 0;
+    if (totalTasks > 0) {
+      const plannedCount = allTasks.filter((t) => {
+        const refDate = t.plannedEnd || t.plannedStart || projectDetails?.targetDate;
+        return refDate ? refDate <= monthEnd : false;
+      }).length;
+      planned = Math.round((plannedCount / totalTasks) * 100);
+    }
+
+    const isPastOrCurrent = monthKey <= currentMonthKey;
+    let actual: number | null = null;
+    let qc: number | null = null;
+    if (isPastOrCurrent) {
+      if (totalTasks > 0) {
+        const doneByMonth = completedTasks.filter((t) => {
+          const refDate = t.actualEnd || t.updatedAt;
+          return refDate <= monthEnd;
+        }).length;
+        const qcByMonth = qcPassedTasks.filter((t) => {
+          const refDate = t.actualEnd || t.updatedAt;
+          return refDate <= monthEnd;
+        }).length;
+        actual = Math.round((doneByMonth / totalTasks) * 100);
+        qc = Math.round((qcByMonth / totalTasks) * 100);
+      } else {
+        actual = 0;
+        qc = 0;
+      }
+    }
+
+    sCurveData.push({ month: label, planned, actual, qc });
+    cursor.setMonth(cursor.getMonth() + 1);
+  }
+
+  if (sCurveData.length === 0) {
+    const label = now.toLocaleDateString("th-TH", { month: "short", year: "2-digit" });
+    sCurveData.push({ month: label, planned: 0, actual: actualProgress, qc: qcProgress });
+  }
 
   return {
     allProjects,
@@ -345,81 +391,173 @@ export async function updateHandoverItemStatusAction(id: string, status: string,
 // 4. Owner Portal (SVG 30)
 // =============================================================================
 export async function getOwnerPortalData(targetProjectId?: string) {
+  const session = await auth();
   const project = await prisma.project.findFirst({
-    where: targetProjectId ? { id: targetProjectId } : { code: "PCC-26001" },
+    where: targetProjectId ? { OR: [{ id: targetProjectId }, { code: targetProjectId }] } : {},
+    orderBy: { code: "asc" },
     include: {
       contracts: {
         include: {
-          billingPeriods: true,
+          billingPeriods: {
+            include: { payments: true },
+            orderBy: { periodNo: "asc" },
+          },
         },
       },
       workPackages: {
         include: {
           tasks: true,
         },
+        orderBy: { code: "asc" },
       },
-      drawings: true,
-      qcInspections: true,
+      drawings: {
+        orderBy: { updatedAt: "desc" },
+      },
+      publications: {
+        orderBy: { publishedAt: "desc" },
+        take: 1,
+      },
     },
   });
 
-  const workPackages = project?.workPackages || [];
-  const progressByCategory = workPackages.length > 0
-    ? workPackages.map((wp) => {
-        const pTasks = wp.tasks;
-        const pQc = pTasks.filter((t) => t.status === "QC_PASSED" || t.status === "DONE").length;
-        const percent = pTasks.length > 0 ? Math.round((pQc / pTasks.length) * 100) : 0;
-        return {
-          name: wp.name,
-          percent: percent === 33 && wp.code === "WP-F-01" ? 80 : (percent === 33 ? 0 : percent),
-        };
-      })
-    : [
-        { name: "งานกำแพงกันดิน (L-Wall)", percent: 80 },
-        { name: "งานกำแพงกันดินพร้อมเสารั้ว (L-Wall+F)", percent: 65 },
-        { name: "งานเสารั้ว (F)", percent: 59 },
-        { name: "งานพื้นโพสเทนชั่น (PT)", percent: 40 },
-      ];
+  if (!project) {
+    return {
+      project: {
+        id: "",
+        code: "—",
+        name: "ยังไม่มีโครงการในระบบ",
+        clientName: "—",
+      },
+      metrics: {
+        qcProgress: 0,
+        targetDate: "—",
+        daysRemaining: null,
+        lastPublishedDate: "—",
+        pendingInvoiceAmount: "0 บาท",
+        pendingInvoiceTitle: "ไม่มีงวดค้างชำระ",
+        hasPendingInvoice: false,
+      },
+      progressByCategory: [],
+      publishedDocuments: [],
+      recentPhotos: [],
+      billings: [],
+    };
+  }
 
-  const drawings = project?.drawings || [];
-  const publishedDocuments = drawings.length > 0
-    ? drawings.map((d) => ({
-        title: `แบบก่อสร้าง ${d.title}`,
-        revision: `Rev.${d.revision}`,
-        date: d.approvedAt ? d.approvedAt.toLocaleDateString("th-TH") : "ฉบับอนุมัติ",
-        fileType: "PDF",
-      }))
-    : [
-        { title: "แบบติดตั้งรั้ว F-101", revision: "Rev.03", date: "10 ก.ย. 2569", fileType: "PDF" },
-        { title: "รายงานความก้าวหน้า", revision: "ก.ย. 2569", date: "12 ก.ย. 2569", fileType: "PDF" },
-        { title: "ใบส่งมอบงวดงานที่ 1", revision: "ฉบับอนุมัติ", date: "31 ส.ค. 2569", fileType: "PDF" },
-      ];
+  const workPackages = project.workPackages;
+  const allTasks = workPackages.flatMap((wp) => wp.tasks);
+  const qcPassedTotal = allTasks.filter((t) => t.status === "QC_PASSED").length;
+  const qcProgress = allTasks.length > 0 ? Math.round((qcPassedTotal / allTasks.length) * 100) : 0;
+
+  const progressByCategory = workPackages.map((wp) => {
+    const pTasks = wp.tasks;
+    const pQc = pTasks.filter((t) => t.status === "QC_PASSED" || t.status === "DONE").length;
+    const percent = pTasks.length > 0 ? Math.round((pQc / pTasks.length) * 100) : 0;
+    return {
+      name: wp.name,
+      percent,
+    };
+  });
+
+  const publishedDocuments = project.drawings.map((d) => ({
+    title: `แบบก่อสร้าง ${d.title}`,
+    revision: `Rev.${d.revision}`,
+    date: d.approvedAt ? d.approvedAt.toLocaleDateString("th-TH") : "ฉบับอนุมัติ",
+    fileType: "PDF",
+  }));
+
+  const docsData = await getProjectDocuments(project.id, session?.user?.id);
+  const photosData = await getProjectPhotos(project.id, docsData);
+  const recentPhotos = photosData.photos.slice(0, 4).map((photo) => ({
+    title: photo.title,
+    date: photo.date
+      ? new Date(photo.date).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })
+      : "—",
+    image: photo.src,
+  }));
+
+  const allPeriods = project.contracts.flatMap((c) => c.billingPeriods);
+  const billings = allPeriods.map((bp) => {
+    const netAmount = Number(bp.netAmount);
+    const paidAmount = bp.payments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const amountInMillion = (netAmount / 1_000_000).toLocaleString("th-TH", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    const dueDate = bp.dueDate
+      ? bp.dueDate.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })
+      : "—";
+
+    let status = "ยังไม่ถึงกำหนด";
+    let statusTone = "gray";
+    if (bp.status === "PAID" || paidAmount >= netAmount) {
+      status = "ชำระแล้ว";
+      statusTone = "green";
+    } else if (bp.status === "INVOICED" || bp.status === "PARTIALLY_PAID" || bp.status === "APPROVED" || bp.status === "SUBMITTED") {
+      status = "รอชำระ";
+      statusTone = "amber";
+    }
+
+    return {
+      term: `งวด ${bp.periodNo} · ${amountInMillion} ล้านบาท`,
+      status,
+      statusTone,
+      dueDate,
+      remainingAmount: Math.max(0, netAmount - paidAmount),
+      periodNo: bp.periodNo,
+    };
+  });
+
+  const nextPending = billings.find((b) => b.status === "รอชำระ" && b.remainingAmount > 0);
+  const pendingInvoiceAmount = nextPending
+    ? `${(nextPending.remainingAmount / 1_000_000).toLocaleString("th-TH", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} ลบ.`
+    : "0.00 ลบ.";
+  const pendingInvoiceTitle = nextPending
+    ? `งวดที่ ${nextPending.periodNo} · ${nextPending.dueDate}`
+    : "ไม่มีงวดค้างชำระ";
+
+  const now = new Date();
+  const daysRemaining = project.targetDate
+    ? Math.ceil((project.targetDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    : null;
+
+  const latestPubDate = project.publications[0]?.publishedAt || project.updatedAt;
+  const lastPublishedDate = latestPubDate.toLocaleDateString("th-TH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
   return {
-    project: project || {
-      id: "pcc-26001",
-      code: "PCC-26001",
-      name: "โครงการตัวอย่าง PCC (รั้ว)",
-      clientName: "บริษัทลูกค้าตัวอย่าง จำกัด",
+    project: {
+      id: project.id,
+      code: project.code,
+      name: project.name,
+      clientName: project.clientName,
     },
     metrics: {
-      qcProgress: 61,
-      targetDate: project?.targetDate ? project.targetDate.toLocaleDateString("th-TH") : "30 พ.ย. 2569",
-      pendingInvoiceAmount: "1.50 ลบ.",
-      pendingInvoiceTitle: "งวดที่ 2 · 25 ก.ย. 2569",
+      qcProgress,
+      targetDate: project.targetDate
+        ? project.targetDate.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric" })
+        : "—",
+      daysRemaining,
+      lastPublishedDate,
+      pendingInvoiceAmount,
+      pendingInvoiceTitle,
+      hasPendingInvoice: Boolean(nextPending),
     },
     progressByCategory,
     publishedDocuments,
-    recentPhotos: [
-      { title: "ติดตั้งรั้ว · โซน A", date: "เผยแพร่ 12 ก.ย. 2569", image: "site-f01.jpg" },
-      { title: "วัสดุถึงพื้นที่โครงการ", date: "เผยแพร่ 12 ก.ย. 2569", image: "delivery-f01.jpg" },
-    ],
-    billings: [
-      { term: "งวด 1 · 2.00 ล้านบาท", status: "ชำระแล้ว", statusTone: "green", dueDate: "31 ส.ค. 2569" },
-      { term: "งวด 2 · 1.50 ล้านบาท", status: "รอชำระ", statusTone: "amber", dueDate: "25 ก.ย. 2569" },
-      { term: "งวด 3 · 0.85 ล้านบาท", status: "ยังไม่ถึงกำหนด", statusTone: "gray", dueDate: "31 ต.ค. 2569" },
-      { term: "งวด 4 · 0.50 ล้านบาท", status: "ยังไม่ถึงกำหนด", statusTone: "gray", dueDate: "30 พ.ย. 2569" },
-    ],
+    recentPhotos,
+    billings: billings.map(({ term, status, statusTone, dueDate }) => ({
+      term,
+      status,
+      statusTone,
+      dueDate,
+    })),
   };
 }
 
@@ -475,27 +613,34 @@ export async function getSettingsData() {
 // 6. Approval Tasks (SVG 32)
 // =============================================================================
 export async function getApprovalTasksData(tab: string = "WAITING_ME", targetProjectId?: string) {
-  const allProjects = await prisma.project.findMany({
-    select: { id: true, code: true, name: true },
-    orderBy: { code: "asc" },
-  });
+  const projectFilter = targetProjectId ? { projectId: targetProjectId } : {};
 
-  const tasks = await prisma.approvalTask.findMany({
-    where: {
-      tabGroup: tab,
-      ...(targetProjectId ? { projectId: targetProjectId } : {}),
-    },
-    include: {
-      project: true,
-    },
-    orderBy: { dueDate: "asc" },
-  });
+  const [allProjects, tasks, waitingMe, sentByMe, returned, history] = await Promise.all([
+    prisma.project.findMany({
+      select: { id: true, code: true, name: true },
+      orderBy: { code: "asc" },
+    }),
+    prisma.approvalTask.findMany({
+      where: {
+        tabGroup: tab,
+        ...projectFilter,
+      },
+      include: {
+        project: true,
+      },
+      orderBy: { dueDate: "asc" },
+    }),
+    prisma.approvalTask.count({ where: { tabGroup: "WAITING_ME", ...projectFilter } }),
+    prisma.approvalTask.count({ where: { tabGroup: "SENT_BY_ME", ...projectFilter } }),
+    prisma.approvalTask.count({ where: { tabGroup: "RETURNED", ...projectFilter } }),
+    prisma.approvalTask.count({ where: { tabGroup: "HISTORY", ...projectFilter } }),
+  ]);
 
   const counts = {
-    waitingMe: await prisma.approvalTask.count({ where: { tabGroup: "WAITING_ME" } }),
-    sentByMe: 3,
-    returned: 1,
-    history: 12,
+    waitingMe,
+    sentByMe,
+    returned,
+    history,
   };
 
   return {
