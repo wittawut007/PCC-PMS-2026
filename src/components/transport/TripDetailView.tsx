@@ -10,7 +10,10 @@ import {
   FileText,
   Truck,
   ArrowRight,
+  MapPin,
 } from "lucide-react";
+import { CompactRouteMap } from "@/components/maps/CompactRouteMap";
+import type { TripGpsRoute } from "@/lib/maps/route-utils";
 
 interface TripDetailViewProps {
   trip: {
@@ -42,6 +45,7 @@ interface TripDetailViewProps {
       at: string;
       done: boolean;
     }>;
+    gpsRoute?: TripGpsRoute | null;
     status: string;
   };
 }
@@ -110,6 +114,23 @@ export function TripDetailView({ trip }: TripDetailViewProps) {
                 <span className="font-bold text-[#0D255B]">{trip.referenceDoc}</span>
               </div>
             </div>
+          </div>
+
+          {/* Card 1.5: แผนที่เส้นทางการขนส่ง (Google Maps) */}
+          <div className="bg-white rounded-xl border border-[#E4EAF4] shadow-xs p-6 space-y-3">
+            <h2 className="text-base font-bold text-[#0D255B] border-b border-[#E4EAF4] pb-3 flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-[#075DD8]" />
+              แผนที่เส้นทางการขนส่ง
+            </h2>
+            <CompactRouteMap
+              tripNo={trip.tripNo}
+              originLabel={trip.origin}
+              destinationLabel={trip.destination}
+              gpsRoute={trip.gpsRoute}
+              height={220}
+              showDirectionsButton
+              showStatusCaption
+            />
           </div>
 
           {/* Card 2: รายการส่งมอบ */}

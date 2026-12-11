@@ -17,6 +17,8 @@ import {
   ExternalLink,
 } from "lucide-react";
 import "./home-dashboard.css";
+import { CompactRouteMap } from "@/components/maps/CompactRouteMap";
+import type { TripGpsRoute } from "@/lib/maps/route-utils";
 
 export interface ProjectDashboardItem {
   id: string;
@@ -39,11 +41,15 @@ export interface TripDashboardItem {
   id: string;
   projectId: string;
   projectName: string;
+  origin?: string;
+  destination?: string;
   eta: string;
   status: "planned" | "accepted" | "ready" | "departed" | "arrived" | "delivered";
+  gpsRoute?: TripGpsRoute | null;
 }
 
 export interface ActivityDashboardItem {
+  logId: string;
   id: string;
   projectId: string;
   projectName: string;
@@ -750,23 +756,21 @@ export function DashboardClientView({
           </p>
 
           {/* Map Preview */}
-          <div className="hd-map">
-            <div className="hd-map-fallback">
-              <MapPin className="w-5 h-5 text-[#6584ac]" />
-              <span>เส้นทางขนส่งโรงงาน PCC → หน้างาน</span>
-              <a
-                href="https://www.google.com/maps/dir/?api=1&origin=16.476969%2C%20102.774242&destination=14.204000%2C%20100.615000&travelmode=driving"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1"
-              >
-                เปิด Google Maps <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-          </div>
-          <small className="hd-map-status" role="status">
-            Google Maps · พิกัดต้นทาง-ปลายทาง · ไม่มี GPS รถจริง
-          </small>
+          {(() => {
+            const mapTrip =
+              initialTrips.find((t) => t.status === "departed") ||
+              initialTrips[0];
+            return (
+              <CompactRouteMap
+                tripNo={mapTrip?.id}
+                originLabel={mapTrip?.origin || "โรงงาน PCC"}
+                destinationLabel={mapTrip?.destination || "หน้างานโครงการ"}
+                gpsRoute={mapTrip?.gpsRoute}
+                height={172}
+                showStatusCaption
+              />
+            );
+          })()}
 
           {/* Trip List */}
           <div className="hd-trip-list">
@@ -815,7 +819,7 @@ export function DashboardClientView({
           <div className="hd-activity">
             {initialActivities.length > 0 ? (
               initialActivities.slice(0, 5).map((act) => (
-                <Link key={act.id} href={act.href}>
+                <Link key={act.logId} href={act.href}>
                   <i />
                   <div>
                     <small>{act.createdAt}</small>

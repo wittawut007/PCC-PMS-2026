@@ -1,9 +1,15 @@
 "use server";
 
+import { auth } from "@/auth";
 import { auditedMutation } from "@/lib/project-audit";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { TripStatus } from "@prisma/client";
+import {
+  parseTripGpsRoute,
+  validPoint,
+  type TripGpsRoute,
+} from "@/lib/maps/route-utils";
 
 export interface TripListItem {
   id: string;
@@ -164,6 +170,7 @@ export async function getTripDetail(tripIdOrNo: string) {
       { title: "ถึงไซต์", at: "12 ก.ย. 09:15 · ผู้รับหน้างาน", done: true },
       { title: "รอตรวจรับ", at: "ต้องยืนยันจำนวนและสภาพจริง", done: false },
     ],
+    gpsRoute: parseTripGpsRoute(trip.gpsRoute),
     status: trip.status,
   };
 }
@@ -266,5 +273,102 @@ export async function recordReceivingAction(data: {
   } catch (error: any) {
     console.error("recordReceivingAction error:", error);
     return { success: false, error: error.message || "เกิดข้อผิดพลาดในการบันทึกตรวจรับ" };
+  }
+}
+
+const ROUTE_EDITOR_ROLES = new Set([
+  "SYSTEM_ADMIN",
+  "EXECUTIVE",
+  "PM",
+  "ENGINEER",
+  "TRANSPORT",
+  "WAREHOUSE",
+]);
+
+export async function updateTripGpsRouteAction(input: {
+  tripId: string;
+  originLat: number;
+  originLng: number;
+  destinationLat: number;
+  destinationLng: number;
+}): Promise<{ success: boolean; gpsRoute?: TripGpsRoute; error?: string }> {
+  try {
+    const session = await auth();
+    if (!session?.user) {
+      return { success: false, error: "กรุณาเข้าสู่ระบบก่อนดำเนินการ" };
+    }
+    if (!ROUTE_EDITOR_ROLES.has(session.user.role)) {
+      return { success: false, error: "คุณไม่มีสิทธิ์กำหนดพิกัดเส้นทางขนส่ง" };
+    }
+
+    const origin = { lat: Number(input.originLat), lng: Number(input.originLng) };
+    const destination = {
+      lat: Number(input.destinationLat),
+      lng: Number(input.destinationLng),
+    };
+
+    if (!validPoint(origin) || !validPoint(destination)) {
+      return {
+        success: false,
+        error: "ค่าละติจูด/ลองจิจูดไม่ถูกต้อง (ละติจูด -90..90, ลองจิจูด -180..180)",
+      };
+    }
+
+    const trip = await prisma.transportTrip.findFirst({
+      where: {
+        OR: [{ id: input.tripId }, { tripNo: input.tripId }],
+      },
+      select: { id: true, tripNo: true, projectId: true },
+    });
+
+    if (!trip) {
+      return { success: false, error: "ไม่พบข้อมูลเที่ยวขนส่ง" };
+    }
+
+    const gpsRoute: TripGpsRoute = {
+      mode: "custom",
+      path: [origin, destination],
+      updatedAt: new Date().toISOString(),
+      updatedBy: session.user.id,
+    };
+
+    await auditedMutation(
+      {
+        projectId: trip.projectId,
+        action: "TRIP_ROUTE_UPDATED",
+        entityId: trip.id,
+        data: {
+          title: "กำหนดพิกัดเส้นทางขนส่ง",
+          tripNo: trip.tripNo,
+          origin,
+          destination,
+        },
+      },
+      async (tx) => {
+        await tx.transportTrip.update({
+          where: { id: trip.id },
+          data: {
+            gpsRoute: gpsRoute as unknown as object,
+          },
+        });
+      }
+    );
+
+    revalidatePath("/dashboard");
+    revalidatePath("/transport");
+    revalidatePath(`/transport/${trip.tripNo}`);
+    revalidatePath("/m/transport");
+    revalidatePath(`/m/transport/${trip.id}`);
+    if (trip.projectId) {
+      revalidatePath(`/projects/${trip.projectId}`);
+    }
+
+    return { success: true, gpsRoute };
+  } catch (error: any) {
+    console.error("updateTripGpsRouteAction error:", error);
+    return {
+      success: false,
+      error: error?.message || "ไม่สามารถบันทึกพิกัดเส้นทางได้",
+    };
   }
 }

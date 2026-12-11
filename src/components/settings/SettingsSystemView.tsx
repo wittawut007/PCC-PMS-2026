@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Settings,
@@ -12,7 +12,17 @@ import {
   CheckCircle2,
   Lock,
   UserCheck,
+  MapPin,
+  KeyRound,
 } from "lucide-react";
+import { CompactRouteMap } from "@/components/maps/CompactRouteMap";
+import { GoogleMapsSetupModal } from "@/components/maps/GoogleMapsSetupModal";
+import {
+  getEffectiveMapsConfig,
+  setSessionMapProvider,
+  subscribeMapsConfig,
+  type EffectiveMapsConfig,
+} from "@/lib/maps/google-maps-client";
 
 interface RolePermission {
   role: string;
@@ -31,8 +41,25 @@ export function SettingsSystemView({
   rolePermissions,
   policyNotice,
 }: SettingsSystemViewProps) {
-  const [activeTab, setActiveTab] = useState<"roles" | "workflow" | "master" | "audit">("roles");
+  const [activeTab, setActiveTab] = useState<"roles" | "workflow" | "master" | "audit" | "maps">("roles");
   const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [mapsModalOpen, setMapsModalOpen] = useState(false);
+  const [mapsConfig, setMapsConfig] = useState<EffectiveMapsConfig | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const refreshConfig = () => {
+      getEffectiveMapsConfig().then((cfg) => {
+        if (active) setMapsConfig(cfg);
+      });
+    };
+    refreshConfig();
+    const unsub = subscribeMapsConfig(refreshConfig);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -107,6 +134,17 @@ export function SettingsSystemView({
             }`}
           >
             ประวัติระบบ
+          </button>
+          <button
+            onClick={() => setActiveTab("maps")}
+            className={`px-4 py-2.5 border-b-2 transition inline-flex items-center gap-1.5 ${
+              activeTab === "maps"
+                ? "border-[#075DD8] text-[#075DD8] font-bold"
+                : "border-transparent text-gray-500 hover:text-gray-900"
+            }`}
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            แผนที่ (Map)
           </button>
         </div>
       </div>
@@ -234,6 +272,120 @@ export function SettingsSystemView({
           </div>
         </div>
       )}
+
+      {/* Maps Configuration Tab */}
+      {activeTab === "maps" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#132142] flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-[#075DD8]" />
+                  ผู้ให้บริการแผนที่ (Map Provider)
+                </h3>
+                <p className="text-gray-500 mt-0.5">
+                  ใช้แสดงแผนที่ในหน้าภาพรวม ระบบขนส่ง รายละเอียดเที่ยวรถ มือถือขนส่ง และหน้าข้อมูลโครงการ
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSessionMapProvider("osm")}
+                  className={`px-3 py-2 rounded-lg text-xs font-semibold border transition ${
+                    mapsConfig?.provider !== "google"
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                      : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                  }`}
+                >
+                  ใช้ OpenStreetMap (ฟรี)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSessionMapProvider("google")}
+                  className={`px-3 py-2 rounded-lg text-xs font-semibold border transition ${
+                    mapsConfig?.provider === "google"
+                      ? "bg-blue-50 border-blue-300 text-[#075DD8]"
+                      : "bg-white border-gray-300 text-gray-700 hover:bg-gray-50"
+                  }`}
+                >
+                  ทดสอบ Google Maps
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMapsModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#075DD8] text-white font-semibold hover:bg-[#054AB0] transition"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  ตั้งค่า / API Key
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-lg border bg-gray-50">
+                <span className="text-gray-500 block">ผู้ให้บริการที่ใช้งานอยู่</span>
+                <span className="font-bold text-[#132142] mt-1 block">
+                  {mapsConfig?.provider === "google"
+                    ? "Google Maps JS API"
+                    : "OpenStreetMap (Leaflet · ฟรี ไม่ต้องผูก Billing)"}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-lg border bg-gray-50">
+                <span className="text-gray-500 block">ค่าเริ่มต้นระบบ (.env.local)</span>
+                <span className="font-bold text-[#132142] mt-1 block">
+                  {mapsConfig?.systemProvider === "google"
+                    ? 'MAP_PROVIDER="google"'
+                    : 'MAP_PROVIDER="osm" (Leaflet)'}
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-4 space-y-1.5 text-[11px] text-[#1E3A6D]">
+              <div className="font-bold text-[#075DD8]">
+                วิธีสลับไปใช้ Google Maps เมื่อขึ้น Production Server จริง
+              </div>
+              <p>
+                • ปัจจุบันตั้งเป็น{" "}
+                <code className="bg-white px-1.5 py-0.5 rounded border border-blue-200">
+                  MAP_PROVIDER=&quot;osm&quot;
+                </code>{" "}
+                เพื่อใช้งาน OpenStreetMap ฟรี 100% ระหว่างพัฒนาและทดสอบ
+              </p>
+              <p>
+                • เมื่อขึ้น Server จริง: เปิด <b>Billing</b> + <b>Maps JavaScript API</b> +{" "}
+                <b>Routes API</b> ใน Google Cloud Console, เพิ่ม HTTP Referrer ของโดเมนจริง แล้วเปลี่ยน{" "}
+                <code className="bg-white px-1.5 py-0.5 rounded border border-blue-200">
+                  .env.local
+                </code>{" "}
+                เป็น{" "}
+                <code className="bg-white px-1.5 py-0.5 rounded border border-blue-200">
+                  MAP_PROVIDER=&quot;google&quot;
+                </code>
+              </p>
+              <p>
+                • ปุ่ม <b>&quot;เปิดนำทางใน Google Maps&quot;</b> ในทุกหน้าสามารถใช้งานได้ฟรีตลอดเวลาแม้ในโหมด OpenStreetMap
+              </p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-3">
+            <h3 className="text-sm font-bold text-[#132142]">
+              ทดสอบแสดงผลแผนที่จริง (Live Preview)
+            </h3>
+            <CompactRouteMap
+              originLabel="โรงงาน PCC (ตัวอย่าง)"
+              destinationLabel="ไซต์งานบางปะอิน"
+              height={200}
+              showStatusCaption
+            />
+          </div>
+        </div>
+      )}
+
+      <GoogleMapsSetupModal
+        open={mapsModalOpen}
+        onClose={() => setMapsModalOpen(false)}
+      />
 
       {/* History Modal */}
       {showHistoryModal && (

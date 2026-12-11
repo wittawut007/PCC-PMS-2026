@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { personnelRoles, type ProjectForm, type WorkPackageItem } from "./project-form";
 import { planDays } from "./templates";
+import { parseSiteCoords } from "./maps/route-utils";
 
 export const projectEditorInclude = {
   contracts: { orderBy: { createdAt: "asc" } },
@@ -39,9 +40,13 @@ export async function loadProjectEditor(id: string) {
   for (const key of Object.keys(personnel) as (keyof typeof personnel)[]) {
     personnel[key] = p.members.find(m => m.roleInProject === personnelRoles[key])?.userId ?? "";
   }
+  const coords = parseSiteCoords(p.formDetails);
   const form: ProjectForm = {
     name: p.name, type: p.workType, client: p.clientName, contract: p.contractNo ?? contract?.contractNo ?? "",
-    location: p.siteAddress ?? "", start: date(p.startDate), end: date(p.targetDate),
+    location: p.siteAddress ?? "",
+    siteLat: coords ? String(coords.lat) : "",
+    siteLng: coords ? String(coords.lng) : "",
+    start: date(p.startDate), end: date(p.targetDate),
     readiness: p.notes ?? "", accessRoute: extra.accessRoute ?? "", stagingArea: extra.stagingArea ?? "",
     value: Number(contract?.baseValue ?? 0), contractType: extra.contractType ?? "",
     budget, paymentTerms,

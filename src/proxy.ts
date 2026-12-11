@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { getRedirectForRoleAndPath } from "@/lib/mobile/role-routing";
 
 // Routes that don't require authentication
 const publicRoutes = ["/login", "/api/auth"];
@@ -28,6 +29,14 @@ export default async function proxy(request: NextRequest) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("callbackUrl", pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // API routes handle their own JSON auth/403 checks
+  if (!pathname.startsWith("/api")) {
+    const target = getRedirectForRoleAndPath(session.user.role, pathname);
+    if (target && target !== pathname) {
+      return NextResponse.redirect(new URL(target, request.url));
+    }
   }
 
   return NextResponse.next();

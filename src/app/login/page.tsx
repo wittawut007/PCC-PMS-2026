@@ -28,7 +28,7 @@ const DEMO_USERS: DemoUser[] = [
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/dashboard";
+  const callbackUrl = searchParams.get("callbackUrl") || "/";
 
   const [username, setUsername] = useState("pm@pcc.co.th");
   const [password, setPassword] = useState("PccDemo2026!");

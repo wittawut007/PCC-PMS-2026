@@ -67,6 +67,22 @@
   background: #fafcff;
 }
 
+.project-document-drop.dragging {
+  background: #e8f3ff;
+  border-color: #075dd8;
+  border-width: 2px;
+  box-shadow: 0 0 0 4px rgba(7, 93, 216, 0.12);
+}
+
+.project-document-drop.loading {
+  opacity: 0.72;
+}
+
+.project-document-drop:focus-visible {
+  outline: 3px solid #93c0ff;
+  outline-offset: 2px;
+}
+
 .project-document-drop strong {
   font-size: 13.5px;
   display: block;
@@ -86,6 +102,112 @@
   color: #70839c;
   line-height: 1.7;
   margin: 12px 0 0;
+}
+
+.project-document-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.project-document-field {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1px solid #dce5f0;
+  border-radius: 12px;
+  padding: 12px;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.project-document-field:hover {
+  border-color: #70a5f9;
+}
+
+.project-document-field input {
+  accent-color: #075dd8;
+  margin-top: 3px;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.project-document-field > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-document-field b,
+.project-document-field strong,
+.project-document-field small {
+  display: block;
+}
+
+.project-document-field b {
+  color: #596780;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.project-document-field strong {
+  margin: 4px 0;
+  color: #0d255b;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.project-document-field small {
+  font-size: 10.5px;
+  color: #7a899c;
+  line-height: 1.6;
+}
+
+.project-document-warning {
+  font-size: 11px !important;
+  color: #b45309 !important;
+  line-height: 1.6 !important;
+  margin-top: 4px;
+}
+
+.project-document-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.project-document-actions small {
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .project-document {
+    padding: 16px 14px;
+  }
+  .project-document-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .project-document-drop {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px 14px;
+    gap: 12px;
+  }
+  .project-document-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .project-document-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 /* Category choices on the right */

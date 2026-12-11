@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { TripStatus } from "@prisma/client";
 import type { TripDetailData } from "@/app/(dashboard)/transport/TransportClientView";
+import { parseTripGpsRoute } from "@/lib/maps/route-utils";
 
 export async function getTransportTrips(projectId?: string, status?: TripStatus): Promise<TripDetailData[]> {
   const tripsRaw = await prisma.transportTrip.findMany({
@@ -56,6 +57,7 @@ export async function getTransportTrips(projectId?: string, status?: TripStatus)
       departedAt: t.departedAt?.toISOString() || null,
       arrivedAt: t.arrivedAt?.toISOString() || null,
       deliveredAt: t.deliveredAt?.toISOString() || null,
+      gpsRoute: parseTripGpsRoute(t.gpsRoute),
       receiving: t.receiving
         ? {
             id: t.receiving.id,

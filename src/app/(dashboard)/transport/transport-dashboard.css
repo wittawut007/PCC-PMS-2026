@@ -645,6 +645,133 @@
   border-radius: 6px;
   font-size: 10px;
   color: #6c83a5;
+  z-index: 2;
+}
+
+.td-google-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.td-map-controls {
+  position: absolute;
+  bottom: 34px;
+  right: 12px;
+  display: grid;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 5px 15px rgba(55, 86, 108, 0.16);
+  overflow: hidden;
+  z-index: 2;
+}
+
+.td-map-controls button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-bottom: 1px solid #e7edf4;
+  background: #ffffff;
+  color: #345378;
+  font-size: 16px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.td-map-controls button:last-child {
+  border-bottom: 0;
+}
+
+.td-map-controls button:hover {
+  background: #f4f8fd;
+}
+
+.td-gps-tools {
+  border: 1px solid #e3ebf7;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #f9fbff;
+  display: grid;
+  gap: 8px;
+}
+
+.td-gps-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.td-gps-status {
+  font-size: 11px;
+  color: #4f6789;
+  background: #eef4fc;
+  border-radius: 7px;
+  padding: 6px 10px;
+}
+
+.td-gps-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 11px;
+  color: #596780;
+}
+
+.td-gps-points a {
+  color: #075dd8;
+  font-weight: 600;
+  margin-left: 4px;
+  text-decoration: underline;
+}
+
+.td-gps-location {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #e4ebf5;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.td-gps-location small {
+  display: block;
+  font-size: 10px;
+  color: #6c83a5;
+}
+
+.td-gps-location b {
+  font-size: 12px;
+  color: #0d255b;
+}
+
+.td-gps-location > span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #075dd8;
+}
+
+.td-gps-slider {
+  display: grid;
+  gap: 4px;
+}
+
+.td-gps-slider input[type="range"] {
+  width: 100%;
+  accent-color: #075dd8;
+}
+
+.td-gps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .td-map-legend {

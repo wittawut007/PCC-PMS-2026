@@ -15,10 +15,24 @@ export function managedDocumentPath(source: string) {
 }
 export async function managedDocumentExists(source: string) { try { return (await stat(/* turbopackIgnore: true */ managedDocumentPath(source))).isFile(); } catch { return false; } }
 export async function documentAccess(projectId: string, userId: string) {
-  const [project, user, member] = await Promise.all([prisma.project.findUnique({ where: { id: projectId }, select: { id: true } }), prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } }), prisma.projectMember.findUnique({ where: { projectId_userId: { projectId, userId } }, select: { id: true, roleInProject: true } })]);
+  const [project, user, member] = await Promise.all([
+    prisma.project.findUnique({ where: { id: projectId }, select: { id: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } }),
+    prisma.projectMember.findUnique({ where: { projectId_userId: { projectId, userId } }, select: { id: true, roleInProject: true } }),
+  ]);
   if (!project || !user?.isActive) return { read: false, write: false };
   const global = ["SYSTEM_ADMIN", "PM", "EXECUTIVE"].includes(user.role);
-  return { read: global || !!member, write: (global || !!member && member.roleInProject !== "OBSERVER") && !["EXECUTIVE", "OWNER"].includes(user.role) };
+  let ownerFallbackRead = false;
+  if (user.role === "OWNER" && !member) {
+    const hasExplicitObserver = await prisma.projectMember.count({
+      where: { projectId, roleInProject: "OBSERVER" },
+    });
+    ownerFallbackRead = hasExplicitObserver === 0;
+  }
+  return {
+    read: global || !!member || ownerFallbackRead,
+    write: (global || (!!member && member.roleInProject !== "OBSERVER")) && !["EXECUTIVE", "OWNER"].includes(user.role),
+  };
 }
 export async function requireDocumentAccess(projectId: string, userId: string, write = false) {
   const access = await documentAccess(projectId, userId);
@@ -41,6 +55,42 @@ export function documentTarget(value: unknown): DocumentFileTarget {
   if (!["evidence", "material-response", "daily-photo", "qc-photo", "receiving-file"].includes(t.type) || typeof t.id !== "string" || !t.id || t.id.length > 200 || typeof t.source !== "string" || t.source.length > 3000 || t.version !== undefined && typeof t.version !== "string") throw new DocumentError("ข้อมูลรายการไฟล์ไม่ถูกต้อง");
   return t;
 }
+const MOBILE_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+const MOBILE_IMAGE_MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+/** Validates and stores a mobile camera/album image into managed document storage. */
+export async function storeManagedMobileImage(file: File) {
+  if (!file.size || file.size > MOBILE_IMAGE_MAX_BYTES) {
+    throw new DocumentError("รูปภาพต้องมีขนาดไม่เกิน 8 MB", 413);
+  }
+  const filename = file.name.replace(/\\/g, "/").split("/").pop()!.replace(/[\x00-\x1f]/g, "").trim();
+  const ext = filename.split(".").pop()?.toLowerCase() || "";
+  const mimeType = MOBILE_IMAGE_MIME[ext];
+  if (!filename || filename.length > 200 || !mimeType) {
+    throw new DocumentError("รองรับเฉพาะภาพ JPG, PNG หรือ WebP เท่านั้น", 400);
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const validMagic =
+    (ext === "png" && buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) ||
+    ((ext === "jpg" || ext === "jpeg") && buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
+    (ext === "webp" && buffer.length >= 12 && buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP");
+
+  if (!validMagic) {
+    throw new DocumentError("ไฟล์รูปภาพไม่ถูกต้องหรือเสียหาย", 400);
+  }
+
+  const storagePath = `managed:${randomUUID()}.${ext}`;
+  await mkdir(storageRoot(), { recursive: true, mode: 0o700 });
+  await writeFile(managedDocumentPath(storagePath), buffer, { flag: "wx", mode: 0o600 });
+  return { storagePath, filename, mimeType, sizeBytes: buffer.length };
+}
+
 async function store(file: File) {
   if (!file.size || file.size > maxDocumentSize) throw new DocumentError("กรุณาเลือกไฟล์ขนาดไม่เกิน 25 MB");
   const filename = file.name.replace(/\\/g, "/").split("/").pop()!.replace(/[\x00-\x1f]/g, "").trim();

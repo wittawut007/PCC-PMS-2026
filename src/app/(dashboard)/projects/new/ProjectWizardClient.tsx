@@ -42,6 +42,17 @@ import {
   planDays,
   TemplateItem,
 } from "@/lib/templates";
+import {
+  CONTRACT_TYPES as contractTypes,
+  PACKAGE_CATALOG as packageCatalog,
+  PAYMENT_TERMS_LIST as paymentTermsList,
+  WORK_TYPE_NAMES as workTypeNames,
+  type WorkTypeCode,
+} from "@/lib/ai/project-document-types";
+import {
+  ProjectDocumentExtractor,
+  type ApplyExtractedSelection,
+} from "@/components/projects/ProjectDocumentExtractor";
 import "./project-wizard.css";
 
 interface UserOption {
@@ -65,50 +76,6 @@ interface ProjectWizardClientProps {
   initialProject?: InitialProjectData;
 }
 
-const packageCatalog: Record<string, Array<[string, string, string[]]>> = {
-  F: [
-    ["fence", "แนวรั้ว / พื้นที่รั้ว", ["เมตร", "ตร.ม."]],
-    ["pile", "เสาเข็ม", ["ต้น"]],
-    ["post", "เสารั้ว", ["ต้น"]],
-    ["foundation", "ฐานราก", ["ฐาน", "ลบ.ม."]],
-    ["panel", "แผ่นรั้ว", ["แผ่น"]],
-    ["capping", "ทับหลัง", ["ชิ้น", "เมตร"]],
-    ["other", "รายการอื่นตามขอบเขตงาน", ["เมตร", "ตร.ม.", "ลบ.ม.", "ต้น", "แผ่น", "ชิ้น", "ชุด"]],
-  ],
-  RW: [
-    ["wallLength", "แนวกำแพง / พื้นที่กำแพง", ["เมตร", "ตร.ม."]],
-    ["wall", "ชิ้นส่วน L-Wall", ["ชิ้น", "แผ่น"]],
-    ["pile", "เสาเข็ม", ["ต้น"]],
-    ["foundation", "คอนกรีตฐานราก", ["ลบ.ม."]],
-    ["drainage", "ระบบระบายน้ำ", ["เมตร", "ชุด"]],
-    ["backfill", "งานถมดิน", ["ลบ.ม."]],
-    ["other", "รายการอื่นตามขอบเขตงาน", ["เมตร", "ตร.ม.", "ลบ.ม.", "ต้น", "แผ่น", "ชิ้น", "ชุด"]],
-  ],
-  RWF: [
-    ["wallLength", "แนวกำแพง / พื้นที่กำแพง", ["เมตร", "ตร.ม."]],
-    ["wall", "ชิ้นส่วน L-Wall", ["ชิ้น", "แผ่น"]],
-    ["fence", "แนวรั้ว / พื้นที่รั้ว", ["เมตร", "ตร.ม."]],
-    ["pile", "เสาเข็ม", ["ต้น"]],
-    ["foundation", "คอนกรีตฐานราก", ["ลบ.ม."]],
-    ["post", "เสารั้ว", ["ต้น"]],
-    ["panel", "แผ่นรั้ว", ["แผ่น"]],
-    ["capping", "ทับหลัง", ["ชิ้น", "เมตร"]],
-    ["drainage", "ระบบระบายน้ำ", ["เมตร", "ชุด"]],
-    ["backfill", "งานถมดิน", ["ลบ.ม."]],
-    ["other", "รายการอื่นตามขอบเขตงาน", ["เมตร", "ตร.ม.", "ลบ.ม.", "ต้น", "แผ่น", "ชิ้น", "ชุด"]],
-  ],
-  PT: [
-    ["floor", "พื้นที่พื้น PT", ["ตร.ม."]],
-    ["concrete", "คอนกรีตพื้น", ["ลบ.ม."]],
-    ["tendon", "Tendon", ["เส้น", "ชุด"]],
-    ["strand", "Strand", ["เมตร", "กก."]],
-    ["duct", "Duct", ["เมตร"]],
-    ["anchorage", "Anchorage", ["ชุด"]],
-    ["grout", "งาน Grouting", ["ชุด", "ลบ.ม."]],
-    ["other", "รายการอื่นตามขอบเขตงาน", ["เมตร", "ตร.ม.", "ลบ.ม.", "ต้น", "แผ่น", "ชิ้น", "ชุด"]],
-  ],
-};
-
 const readinessLabels: Record<string, string> = {
   ready: "พื้นที่พร้อม",
   partial: "พร้อมบางส่วน",
@@ -129,29 +96,6 @@ function formatThaiDateStr(isoStr?: string | null): string {
   ];
   return `${d} ${months[m - 1]} ${y + 543}`;
 }
-
-const contractTypes = [
-  "จัดหาพร้อมติดตั้ง (Turnkey)",
-  "จัดหาวัสดุเท่านั้น (Supply Only)",
-  "ติดตั้งเท่านั้น (Installation Only)",
-  "เหมารวม (Lump Sum)",
-  "ตามราคาต่อหน่วย (Unit Price)",
-];
-
-const paymentTermsList = [
-  "แบ่งจ่ายตามความก้าวหน้าที่ผ่าน QC",
-  "มัดจำ 30% / ส่งมอบวัสดุ 40% / ตรวจรับงาน 30%",
-  "ชำระเมื่อส่งมอบและตรวจรับงานครบถ้วน",
-  "เครดิต 30 วันหลังตรวจรับและรับใบแจ้งหนี้",
-  "เครดิต 60 วันหลังตรวจรับและรับใบแจ้งหนี้",
-];
-
-const workTypeNames: Record<string, string> = {
-  RW: "งานกำแพงกันดิน",
-  RWF: "งานกำแพงกันดิน เสารั้ว แผ่นรั้ว ทับหลัง",
-  F: "งานเสารั้ว แผ่นรั้ว ทับหลัง",
-  PT: "งานพื้นโพสเทนชั่น",
-};
 
 const defaultPackageNames: Record<string, string> = {
   F: "เสารั้ว แผ่นผนัง ทับหลัง",
@@ -212,60 +156,158 @@ export function ProjectWizardClient({
     });
   };
 
-  // Document Upload State
-  const [docFile, setDocFile] = useState<File | null>(null);
-  const [docExtracting, setDocExtracting] = useState<boolean>(false);
-  const [docMessage, setDocMessage] = useState<{ text: string; isError?: boolean } | null>(null);
+  // AI-filled field highlights (cleared once user manually edits that field)
+  const [aiFilledFields, setAiFilledFields] = useState<Set<string>>(new Set());
 
-  const handleDocumentUpload = async (file: File) => {
-    if (!file) return;
-    if (!/\.(pdf|docx|txt)$/i.test(file.name)) {
-      setDocMessage({ text: "รองรับเฉพาะไฟล์ PDF, Word (.docx) และ TXT เท่านั้น", isError: true });
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      setDocMessage({ text: "ขนาดไฟล์ต้องไม่เกิน 8 MB", isError: true });
-      return;
-    }
+  const clearAiHighlight = (key: string) => {
+    setAiFilledFields((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  };
 
-    setDocFile(file);
-    setDocExtracting(true);
-    setDocMessage({ text: `กำลังอ่านข้อมูลจาก ${file.name}...` });
+  const renderAiBadge = (key: string) =>
+    aiFilledFields.has(key) ? (
+      <span className="ms-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
+        AI เติมให้
+      </span>
+    ) : null;
 
-    try {
-      if (file.name.endsWith(".txt")) {
-        const text = await file.text();
-        const lines = text.split("\n");
-        const updates: Partial<typeof form> = {};
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith("ชื่อโครงการ:") || trimmed.startsWith("โครงการ:")) {
-            updates.name = trimmed.split(":")[1].trim();
-          } else if (trimmed.startsWith("ผู้ว่าจ้าง:") || trimmed.startsWith("ลูกค้า:")) {
-            updates.client = trimmed.split(":")[1].trim();
-          } else if (trimmed.startsWith("เลขที่สัญญา:") || trimmed.startsWith("PO:")) {
-            updates.contract = trimmed.split(":")[1].trim();
-          } else if (trimmed.startsWith("สถานที่:")) {
-            updates.location = trimmed.split(":")[1].trim();
-          }
-        }
-        if (Object.keys(updates).length > 0) {
-          setForm(prev => ({ ...prev, ...updates }));
-          setDocMessage({ text: `อ่านข้อมูลสำเร็จ เติมข้อมูลลงฟอร์มแล้ว (${Object.keys(updates).length} รายการ)` });
-        } else {
-          setDocMessage({ text: `อ่าน ${file.name} เรียบร้อย กรุณาตรวจสอบและกรอกข้อมูลเพิ่มเติม` });
-        }
+  const handleApplyExtractedDocument = (selection: ApplyExtractedSelection) => {
+    const appliedKeys = new Set<string>();
+    const scalarUpdates: Partial<ProjectForm> = {};
+    let extractedType: WorkTypeCode | undefined;
+    let extractedStart: string | undefined;
+
+    for (const field of selection.fields) {
+      appliedKeys.add(field.key);
+      clearFieldError(field.key);
+
+      if (field.key === "type" && (field.value === "F" || field.value === "RW" || field.value === "RWF" || field.value === "PT")) {
+        extractedType = field.value;
+        scalarUpdates.type = field.value;
+      } else if (field.key === "start" && typeof field.value === "string") {
+        extractedStart = field.value;
+        scalarUpdates.start = field.value;
+      } else if (field.key === "value" || field.key === "budget") {
+        scalarUpdates[field.key] = Number(field.value);
       } else {
-        setTimeout(() => {
-          setDocExtracting(false);
-          setDocMessage({ text: `อ่านข้อมูลจาก ${file.name} เรียบร้อยแล้ว กรุณาตรวจสอบข้อมูลก่อนดำเนินการต่อ` });
-        }, 800);
+        (scalarUpdates as Record<string, unknown>)[field.key] = String(field.value);
       }
-    } catch {
-      setDocMessage({ text: "ไม่สามารถอ่านไฟล์ได้ กรุณาลองใหม่อีกครั้งหรือกรอกข้อมูลเอง", isError: true });
-    } finally {
-      setDocExtracting(false);
     }
+
+    if (selection.includePackages && selection.packages.length > 0) {
+      appliedKeys.add("packages");
+    }
+
+    setForm((prev) => {
+      const nextType: WorkTypeCode = extractedType ?? prev.type;
+      const nextStart = extractedStart ?? prev.start ?? "2026-10-01";
+      const template = getTemplateForWorkType(nextType);
+      const buildDefaultPlan = () =>
+        defaultPlan(template, nextStart).map((t) => ({
+          code: t.code,
+          title: t.title,
+          type: t.type,
+          responsible: "ยังไม่ระบุ",
+          duration: t.duration,
+          start: t.start,
+          end: t.end,
+          predecessor: t.predecessor,
+        }));
+
+      let nextPackages = prev.packages;
+
+      if (selection.includePackages && selection.packages.length > 0) {
+        const linkedExisting = prev.packages.filter((p) => p.id && materialLinkedIds.has(p.id));
+        const mappedFromExtraction: WorkPackageItem[] = selection.packages.map((pkg, idx) => {
+          const fallbackExisting = prev.packages[idx];
+          const primaryQty = pkg.quantities.find((q) => q.primary) ?? pkg.quantities[0];
+          const quantities: WorkPackageQuantity[] = pkg.quantities.map((q, qIdx) => ({
+            id: `q-ai-${Date.now()}-${idx}-${qIdx}`,
+            kind: q.kind,
+            name: q.name,
+            qty: q.qty,
+            unit: q.unit,
+            primary: q.primary,
+          }));
+
+          const preservedId =
+            isEdit && fallbackExisting?.id && materialLinkedIds.has(fallbackExisting.id)
+              ? fallbackExisting.id
+              : undefined;
+
+          return {
+            ...(preservedId ? { id: preservedId } : {}),
+            name: pkg.name,
+            zone: pkg.zone,
+            target: primaryQty?.qty ?? 100,
+            unit: primaryQty?.unit ?? "เมตร",
+            weight: pkg.weight,
+            siteStatus: pkg.siteStatus,
+            scope: pkg.scope,
+            readyDate: pkg.readyDate,
+            readinessDetail: pkg.readinessDetail,
+            constraints: pkg.constraints,
+            quantities,
+            plan: buildDefaultPlan(),
+            crew: fallbackExisting?.crew || "",
+            crewContact: fallbackExisting?.crewContact || "",
+            crewUserId: fallbackExisting?.crewUserId || "",
+          };
+        });
+
+        // Never drop any existing material-linked package in edit mode
+        if (isEdit && linkedExisting.length > 0) {
+          const includedIds = new Set(mappedFromExtraction.map((p) => p.id).filter(Boolean));
+          const missingLinked = linkedExisting.filter((p) => p.id && !includedIds.has(p.id));
+          nextPackages = [...mappedFromExtraction, ...missingLinked].slice(0, 10);
+        } else {
+          nextPackages = mappedFromExtraction;
+        }
+      } else if (extractedType && extractedType !== prev.type && !(isEdit && materialLinkedIds.size > 0)) {
+        const cat = packageCatalog[nextType] || packageCatalog.F;
+        const firstItem = cat[0];
+        nextPackages = [
+          {
+            name: workTypeNames[nextType],
+            zone: "พื้นที่หลัก",
+            target: 100,
+            unit: firstItem[2][0],
+            weight: 100,
+            siteStatus: "ready",
+            scope: "",
+            readyDate: "",
+            readinessDetail: "",
+            constraints: "",
+            quantities: [
+              {
+                id: "q-1",
+                kind: firstItem[0],
+                name: firstItem[1],
+                qty: 100,
+                unit: firstItem[2][0],
+                primary: true,
+              },
+            ],
+            plan: buildDefaultPlan(),
+            crew: prev.packages[0]?.crew || "",
+            crewContact: prev.packages[0]?.crewContact || "",
+            crewUserId: prev.packages[0]?.crewUserId || "",
+          },
+        ];
+      }
+
+      return {
+        ...prev,
+        ...scalarUpdates,
+        packages: nextPackages,
+      };
+    });
+
+    setAiFilledFields((prev) => new Set([...prev, ...appliedKeys]));
   };
 
   // Form State
@@ -322,6 +364,8 @@ export function ProjectWizardClient({
     type: "F",
     client: "",
     location: "นิคมอุตสาหกรรมบางปะอิน จ.พระนครศรีอยุธยา",
+    siteLat: "",
+    siteLng: "",
     contract: "",
     contractType: "จัดหาพร้อมติดตั้ง (Turnkey)",
     paymentTerms: "แบ่งจ่ายตามความก้าวหน้าที่ผ่าน QC",
@@ -756,6 +800,8 @@ export function ProjectWizardClient({
         type: form.type,
         client: form.client,
         location: form.location,
+        siteLat: form.siteLat,
+        siteLng: form.siteLng,
         contract: form.contract,
         contractType: form.contractType,
         paymentTerms: form.paymentTerms,
@@ -933,62 +979,13 @@ export function ProjectWizardClient({
                 </p>
               </div>
 
-              {/* Document Upload Box matching reference image */}
-              <div className="project-document">
-                <div className="project-document-heading">
-                  <span className="project-document-icon">
-                    <Upload className="w-5 h-5" />
-                  </span>
-                  <div>
-                    <h3>กรอกข้อมูลจากเอกสารโครงการ</h3>
-                    <p>อัปโหลดสัญญา หรือใบสั่งซื้อ เพื่อช่วยเติมรายละเอียดโครงการ</p>
-                  </div>
-                  <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-[#E0EDFF] text-[#075DD8]">
-                    ตัวช่วยกรอกข้อมูล
-                  </span>
-                </div>
-
-                <div className="project-document-drop">
-                  <div>
-                    <strong>ลากเอกสารมาวางที่นี่ หรือเลือกไฟล์</strong>
-                    <small>PDF ที่มีข้อความ, Word (.docx), TXT · สูงสุด 8 MB</small>
-                  </div>
-                  <label
-                    htmlFor="project-doc-input"
-                    className="cursor-pointer px-3.5 py-2 rounded-lg border border-[#D0DDEC] bg-white text-xs font-semibold text-[#075DD8] hover:bg-[#F5F8FD] flex items-center gap-1.5 shadow-2xs transition-colors"
-                  >
-                    <Upload className="w-4 h-4" />
-                    <span>เลือกเอกสาร</span>
-                  </label>
-                  <input
-                    id="project-doc-input"
-                    type="file"
-                    accept=".pdf,.docx,.txt"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleDocumentUpload(file);
-                    }}
-                  />
-                </div>
-
-                <p className="project-document-help">
-                  ตรวจสอบข้อมูลที่อ่านได้ก่อนเดินหน้าต่อจริง · ไฟล์ใช้สำหรับดึงอ่านข้อมูลเท่านั้น ยังไม่แนบเก็บในโครงการ
-                </p>
-
-                {docMessage && (
-                  <div
-                    className={`mt-3 p-3 rounded-xl text-xs flex items-center gap-2 ${
-                      docMessage.isError
-                        ? "bg-[#FFF0F1] text-[#B72839] border border-[#FDDCE1]"
-                        : "bg-[#EDF5FF] text-[#075DD8] border border-[#D8E6F8]"
-                    }`}
-                  >
-                    <Info className="w-4 h-4 flex-shrink-0" />
-                    <span>{docMessage.text}</span>
-                  </div>
-                )}
-              </div>
+              {/* AI Document Upload & Drag-and-Drop Helper */}
+              <ProjectDocumentExtractor
+                currentForm={form}
+                isEdit={isEdit}
+                hasMaterialLinkedPackages={materialLinkedIds.size > 0}
+                onApply={handleApplyExtractedDocument}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
@@ -999,6 +996,7 @@ export function ProjectWizardClient({
                     }`}
                   >
                     ชื่อโครงการ *
+                    {renderAiBadge("name")}
                   </label>
                   <input
                     id="field-name"
@@ -1007,11 +1005,14 @@ export function ProjectWizardClient({
                     onChange={(e) => {
                       setForm({ ...form, name: e.target.value });
                       clearFieldError("name");
+                      clearAiHighlight("name");
                     }}
                     placeholder="เช่น โครงการก่อสร้างรั้วสำเร็จรูป PCC"
                     className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border rounded-xl outline-none transition-all ${
                       fieldErrors["name"]
                         ? "border-[#E11D48] ring-2 ring-[#E11D48]/15 bg-[#FFF9F9] text-[#0D255B]"
+                        : aiFilledFields.has("name")
+                        ? "border-[#10B981] bg-[#F2FAF7] focus:ring-2 focus:ring-[#10B981]/20 text-[#0D255B]"
                         : "border-[#E0E7F0] focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8] bg-white text-[#0D255B]"
                     }`}
                   />
@@ -1043,6 +1044,7 @@ export function ProjectWizardClient({
                     }`}
                   >
                     ผู้ว่าจ้าง / ลูกค้า *
+                    {renderAiBadge("client")}
                   </label>
                   <input
                     id="field-client"
@@ -1051,11 +1053,14 @@ export function ProjectWizardClient({
                     onChange={(e) => {
                       setForm({ ...form, client: e.target.value });
                       clearFieldError("client");
+                      clearAiHighlight("client");
                     }}
                     placeholder="เช่น บริษัท ลูกค้าพัฒนา จำกัด"
                     className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border rounded-xl outline-none transition-all ${
                       fieldErrors["client"]
                         ? "border-[#E11D48] ring-2 ring-[#E11D48]/15 bg-[#FFF9F9] text-[#0D255B]"
+                        : aiFilledFields.has("client")
+                        ? "border-[#10B981] bg-[#F2FAF7] focus:ring-2 focus:ring-[#10B981]/20 text-[#0D255B]"
                         : "border-[#E0E7F0] focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8] bg-white text-[#0D255B]"
                     }`}
                   />
@@ -1070,30 +1075,44 @@ export function ProjectWizardClient({
                 <div>
                   <label className="block text-[13px] font-semibold text-[#0D255B] mb-1.5">
                     เลขที่สัญญา / PO
+                    {renderAiBadge("contract")}
                   </label>
                   <input
                     type="text"
                     value={form.contract}
-                    onChange={(e) =>
-                      setForm({ ...form, contract: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setForm({ ...form, contract: e.target.value });
+                      clearAiHighlight("contract");
+                    }}
                     placeholder="เช่น PO-2026-08892"
-                    className="w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border border-[#E0E7F0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8] bg-white text-[#0D255B]"
+                    className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border rounded-xl focus:outline-none focus:ring-2 text-[#0D255B] transition-all ${
+                      aiFilledFields.has("contract")
+                        ? "border-[#10B981] bg-[#F2FAF7] focus:ring-[#10B981]/20"
+                        : "border-[#E0E7F0] focus:ring-[#075DD8]/20 focus:border-[#075DD8] bg-white"
+                    }`}
                   />
                 </div>
 
                 <div>
                   <label className="block text-[13px] font-semibold text-[#0D255B] mb-1.5">
                     ประเภทสัญญา
+                    {renderAiBadge("contractType")}
                   </label>
                   <FlowbiteDropdown
                     id="dropdownContractType"
                     trigger={dropdownTriggerMode}
                     value={form.contractType}
-                    onChange={(val) =>
-                      setForm({ ...form, contractType: val })
-                    }
-                    options={contractTypes.map((t) => ({ value: t, label: t }))}
+                    onChange={(val) => {
+                      setForm({ ...form, contractType: val });
+                      clearAiHighlight("contractType");
+                    }}
+                    options={[
+                      ...(form.contractType &&
+                      !(contractTypes as readonly string[]).includes(form.contractType)
+                        ? [{ value: form.contractType, label: form.contractType }]
+                        : []),
+                      ...contractTypes.map((t) => ({ value: t, label: t })),
+                    ]}
                     placeholder="เลือกประเภทสัญญา"
                   />
                 </div>
@@ -1106,6 +1125,7 @@ export function ProjectWizardClient({
                     }`}
                   >
                     วันที่เริ่มสัญญา *
+                    {renderAiBadge("start")}
                   </label>
                   <CallyDatePicker
                     id="field-start"
@@ -1113,10 +1133,13 @@ export function ProjectWizardClient({
                     onChange={(val) => {
                       setForm({ ...form, start: val });
                       clearFieldError("start");
+                      clearAiHighlight("start");
                     }}
                     className={
                       fieldErrors["start"]
                         ? "!border-[#E11D48] !ring-2 !ring-[#E11D48]/15 !bg-[#FFF9F9]"
+                        : aiFilledFields.has("start")
+                        ? "!border-[#10B981] !bg-[#F2FAF7]"
                         : ""
                     }
                   />
@@ -1136,6 +1159,7 @@ export function ProjectWizardClient({
                     }`}
                   >
                     เป้าหมายส่งมอบ *
+                    {renderAiBadge("end")}
                   </label>
                   <CallyDatePicker
                     id="field-end"
@@ -1143,11 +1167,14 @@ export function ProjectWizardClient({
                     onChange={(val) => {
                       setForm({ ...form, end: val });
                       clearFieldError("end");
+                      clearAiHighlight("end");
                     }}
                     min={form.start}
                     className={
                       fieldErrors["end"]
                         ? "!border-[#E11D48] !ring-2 !ring-[#E11D48]/15 !bg-[#FFF9F9]"
+                        : aiFilledFields.has("end")
+                        ? "!border-[#10B981] !bg-[#F2FAF7]"
                         : ""
                     }
                   />
@@ -1167,6 +1194,7 @@ export function ProjectWizardClient({
                     }`}
                   >
                     สถานที่ก่อสร้าง / ไซต์งาน *
+                    {renderAiBadge("location")}
                   </label>
                   <input
                     id="field-location"
@@ -1175,11 +1203,14 @@ export function ProjectWizardClient({
                     onChange={(e) => {
                       setForm({ ...form, location: e.target.value });
                       clearFieldError("location");
+                      clearAiHighlight("location");
                     }}
                     placeholder="เช่น นิคมอุตสาหกรรมบางปะอิน จ.พระนครศรีอยุธยา"
                     className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border rounded-xl outline-none transition-all ${
                       fieldErrors["location"]
                         ? "border-[#E11D48] ring-2 ring-[#E11D48]/15 bg-[#FFF9F9] text-[#0D255B]"
+                        : aiFilledFields.has("location")
+                        ? "border-[#10B981] bg-[#F2FAF7] focus:ring-2 focus:ring-[#10B981]/20 text-[#0D255B]"
                         : "border-[#E0E7F0] focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8] bg-white text-[#0D255B]"
                     }`}
                   />
@@ -1191,6 +1222,52 @@ export function ProjectWizardClient({
                   )}
                 </div>
 
+                <div className="sm:col-span-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-[#F8FAFD] border border-[#E4EAF4] p-3">
+                    <div>
+                      <label
+                        htmlFor="field-site-lat"
+                        className="block text-xs font-semibold text-[#0D255B] mb-1"
+                      >
+                        ละติจูดไซต์งาน (ไม่บังคับ)
+                      </label>
+                      <input
+                        id="field-site-lat"
+                        type="number"
+                        step="any"
+                        value={form.siteLat ?? ""}
+                        onChange={(e) =>
+                          setForm({ ...form, siteLat: e.target.value })
+                        }
+                        placeholder="เช่น 14.204000"
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-[#E0E7F0] rounded-lg bg-white text-[#0D255B] focus:outline-none focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="field-site-lng"
+                        className="block text-xs font-semibold text-[#0D255B] mb-1"
+                      >
+                        ลองจิจูดไซต์งาน (ไม่บังคับ)
+                      </label>
+                      <input
+                        id="field-site-lng"
+                        type="number"
+                        step="any"
+                        value={form.siteLng ?? ""}
+                        onChange={(e) =>
+                          setForm({ ...form, siteLng: e.target.value })
+                        }
+                        placeholder="เช่น 100.615000"
+                        className="w-full min-h-[38px] px-3 py-1.5 text-xs border border-[#E0E7F0] rounded-lg bg-white text-[#0D255B] focus:outline-none focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8]"
+                      />
+                    </div>
+                    <p className="sm:col-span-2 text-[11px] text-[#596780]">
+                      ระบุเพื่อปักหมุดตำแหน่งไซต์งานบน Google Maps ในหน้าข้อมูลโครงการได้แม่นยำยิ่งขึ้น
+                    </p>
+                  </div>
+                </div>
+
                 <div>
                   <label
                     htmlFor="field-value"
@@ -1199,6 +1276,7 @@ export function ProjectWizardClient({
                     }`}
                   >
                     มูลค่าโครงการโดยประมาณ (บาท) *
+                    {renderAiBadge("value")}
                   </label>
                   <input
                     id="field-value"
@@ -1209,10 +1287,13 @@ export function ProjectWizardClient({
                     onChange={(e) => {
                       setForm({ ...form, value: Number(e.target.value) });
                       clearFieldError("value");
+                      clearAiHighlight("value");
                     }}
                     className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border rounded-xl outline-none transition-all ${
                       fieldErrors["value"]
                         ? "border-[#E11D48] ring-2 ring-[#E11D48]/15 bg-[#FFF9F9] text-[#0D255B]"
+                        : aiFilledFields.has("value")
+                        ? "border-[#10B981] bg-[#F2FAF7] focus:ring-2 focus:ring-[#10B981]/20 text-[#0D255B]"
                         : "border-[#E0E7F0] focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8] bg-white text-[#0D255B]"
                     }`}
                   />
@@ -1232,6 +1313,7 @@ export function ProjectWizardClient({
                     }`}
                   >
                     งบประมาณที่อนุมัติ (บาท) *
+                    {renderAiBadge("budget")}
                   </label>
                   <input
                     id="field-budget"
@@ -1242,10 +1324,13 @@ export function ProjectWizardClient({
                     onChange={(e) => {
                       setForm({ ...form, budget: Number(e.target.value) });
                       clearFieldError("budget");
+                      clearAiHighlight("budget");
                     }}
                     className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border rounded-xl outline-none transition-all ${
                       fieldErrors["budget"]
                         ? "border-[#E11D48] ring-2 ring-[#E11D48]/15 bg-[#FFF9F9] text-[#0D255B]"
+                        : aiFilledFields.has("budget")
+                        ? "border-[#10B981] bg-[#F2FAF7] focus:ring-2 focus:ring-[#10B981]/20 text-[#0D255B]"
                         : "border-[#E0E7F0] focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8] bg-white text-[#0D255B]"
                     }`}
                   />
@@ -1260,16 +1345,22 @@ export function ProjectWizardClient({
                 <div className="sm:col-span-2">
                   <label className="block text-[13px] font-semibold text-[#0D255B] mb-1.5">
                     เงื่อนไขการชำระเงิน
+                    {renderAiBadge("paymentTerms")}
                   </label>
                   <FlowbiteDropdown
                     id="dropdownPaymentTerms"
                     trigger={dropdownTriggerMode}
                     value={form.paymentTerms}
-                    onChange={(val) =>
-                      setForm({ ...form, paymentTerms: val })
-                    }
+                    onChange={(val) => {
+                      setForm({ ...form, paymentTerms: val });
+                      clearAiHighlight("paymentTerms");
+                    }}
                     options={[
                       { value: "", label: "เลือกเงื่อนไขการชำระเงิน" },
+                      ...(form.paymentTerms &&
+                      !(paymentTermsList as readonly string[]).includes(form.paymentTerms)
+                        ? [{ value: form.paymentTerms, label: form.paymentTerms }]
+                        : []),
                       ...paymentTermsList.map((pt) => ({ value: pt, label: pt })),
                     ]}
                     placeholder="เลือกเงื่อนไขการชำระเงิน"
@@ -1419,39 +1510,63 @@ export function ProjectWizardClient({
                     <div>
                       <label className="block text-xs font-semibold text-[#0D255B] mb-1.5">
                         จุดขนถ่ายและลงกองชิ้นส่วน
+                        {renderAiBadge("stagingArea")}
                       </label>
                       <input
                         type="text"
                         value={form.stagingArea}
-                        onChange={(e) => setForm({ ...form, stagingArea: e.target.value })}
+                        onChange={(e) => {
+                          setForm({ ...form, stagingArea: e.target.value });
+                          clearAiHighlight("stagingArea");
+                        }}
                         placeholder="เช่น Staging Area 1 · โซน A"
-                        className="w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border border-[#DFE7F2] rounded-xl bg-white text-[#0D255B] focus:outline-none focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8] shadow-xs transition-all"
+                        className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border rounded-xl text-[#0D255B] focus:outline-none focus:ring-2 shadow-xs transition-all ${
+                          aiFilledFields.has("stagingArea")
+                            ? "border-[#10B981] bg-[#F2FAF7] focus:ring-[#10B981]/20"
+                            : "border-[#DFE7F2] bg-white focus:ring-[#075DD8]/20 focus:border-[#075DD8]"
+                        }`}
                       />
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-[#0D255B] mb-1.5">
                         เส้นทางเข้า–ออกรถขนส่ง
+                        {renderAiBadge("accessRoute")}
                       </label>
                       <input
                         type="text"
                         value={form.accessRoute}
-                        onChange={(e) => setForm({ ...form, accessRoute: e.target.value })}
+                        onChange={(e) => {
+                          setForm({ ...form, accessRoute: e.target.value });
+                          clearAiHighlight("accessRoute");
+                        }}
                         placeholder="เช่น ถนนหลักนิคมฯ ฝั่งทิศตะวันออก รถบรรทุก 10 ล้อเข้าได้"
-                        className="w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border border-[#DFE7F2] rounded-xl bg-white text-[#0D255B] focus:outline-none focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8] shadow-xs transition-all"
+                        className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border rounded-xl text-[#0D255B] focus:outline-none focus:ring-2 shadow-xs transition-all ${
+                          aiFilledFields.has("accessRoute")
+                            ? "border-[#10B981] bg-[#F2FAF7] focus:ring-[#10B981]/20"
+                            : "border-[#DFE7F2] bg-white focus:ring-[#075DD8]/20 focus:border-[#075DD8]"
+                        }`}
                       />
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-[#0D255B] mb-1.5">
                         เงื่อนไขพื้นที่ก่อนเริ่มติดตั้ง
+                        {renderAiBadge("readiness")}
                       </label>
                       <input
                         type="text"
                         value={form.readiness}
-                        onChange={(e) => setForm({ ...form, readiness: e.target.value })}
+                        onChange={(e) => {
+                          setForm({ ...form, readiness: e.target.value });
+                          clearAiHighlight("readiness");
+                        }}
                         placeholder="เช่น พื้นที่ปรับระดับดินและลงแนวเสาเข็มพร้อมเข้าติดตั้ง"
-                        className="w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border border-[#DFE7F2] rounded-xl bg-white text-[#0D255B] focus:outline-none focus:ring-2 focus:ring-[#075DD8]/20 focus:border-[#075DD8] shadow-xs transition-all"
+                        className={`w-full min-h-[44px] px-3.5 py-2.5 text-xs sm:text-[13px] border rounded-xl text-[#0D255B] focus:outline-none focus:ring-2 shadow-xs transition-all ${
+                          aiFilledFields.has("readiness")
+                            ? "border-[#10B981] bg-[#F2FAF7] focus:ring-[#10B981]/20"
+                            : "border-[#DFE7F2] bg-white focus:ring-[#075DD8]/20 focus:border-[#075DD8]"
+                        }`}
                       />
                     </div>
                   </div>

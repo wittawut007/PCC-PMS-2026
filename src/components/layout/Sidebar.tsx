@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { cn, getRoleAbbr, getRoleFullTitle } from "@/lib/utils";
+import { canPreviewAllMobileModules } from "@/lib/mobile/role-routing";
 import { useNotification, MobileNotificationPopup } from "@/components/common/MobileNotification";
 import {
   Home,
@@ -289,8 +290,36 @@ export function Sidebar({ user }: SidebarProps = {}) {
         })}
       </nav>
 
-      {/* Bottom Area: Settings (Moved to bottom) & Account Section */}
+      {/* Bottom Area: Mobile Preview (for PM/Admin/Exec), Settings & Account Section */}
       <div className={cn("pb-4 pt-2 bg-transparent", isCollapsed ? "px-2" : "px-3")}>
+        {canPreviewAllMobileModules(user?.role) && !isCollapsed && (
+          <div className="mb-2.5 px-2.5 py-2 rounded-xl bg-white/80 border border-[#DCE7F7]">
+            <div className="text-[10px] font-bold text-[#596780] tracking-wider uppercase mb-1.5">
+              มุมมองมือถือ (Mobile)
+            </div>
+            <div className="grid grid-cols-3 gap-1">
+              <Link
+                href="/m/site"
+                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#EDF4FF] text-[#075DD8] hover:bg-[#DCEBFF] transition-colors"
+              >
+                หน้างาน
+              </Link>
+              <Link
+                href="/m/transport"
+                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#EEF9F5] text-[#087E68] hover:bg-[#DCF4EB] transition-colors"
+              >
+                ขนส่ง
+              </Link>
+              <Link
+                href="/m/owner"
+                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#FFF4E8] text-[#C45F00] hover:bg-[#FFE8CE] transition-colors"
+              >
+                เจ้าของ
+              </Link>
+            </div>
+          </div>
+        )}
+
         {/* Settings Navigation Link (Expanded height matching all menu items) */}
         <Link
           href="/settings"

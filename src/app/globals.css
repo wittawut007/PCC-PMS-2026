@@ -373,4 +373,14 @@ body {
   transform: none !important;
 }
 
+.leaflet-container {
+  z-index: 1;
+  font-family: inherit;
+}
+
+.pcc-map-div-icon {
+  background: transparent;
+  border: 0;
+}
+
 

@@ -17,6 +17,7 @@ import {
   type WorkPackagePlanItem,
   type WorkPackageQuantity,
 } from "@/lib/project-form";
+import { validPoint } from "@/lib/maps/route-utils";
 
 export interface CreateProjectPackageInput {
   id?: string;
@@ -42,6 +43,8 @@ export interface CreateProjectInput {
   type: "F" | "RW" | "RWF" | "PT";
   client: string;
   location: string;
+  siteLat?: string | number | null;
+  siteLng?: string | number | null;
   contract?: string;
   contractType?: string;
   paymentTerms?: string;
@@ -80,12 +83,28 @@ function mapWorkType(type: CreateProjectInput["type"]): WorkType {
 }
 
 function buildProjectFormDetails(input: CreateProjectInput): Prisma.InputJsonValue {
+  const latRaw =
+    typeof input.siteLat === "number"
+      ? input.siteLat
+      : typeof input.siteLat === "string" && input.siteLat.trim()
+        ? Number(input.siteLat.trim())
+        : NaN;
+  const lngRaw =
+    typeof input.siteLng === "number"
+      ? input.siteLng
+      : typeof input.siteLng === "string" && input.siteLng.trim()
+        ? Number(input.siteLng.trim())
+        : NaN;
+  const coords = { lat: latRaw, lng: lngRaw };
+  const hasSiteCoords = validPoint(coords);
+
   return {
     contractType: input.contractType || "",
     paymentTerms: input.paymentTerms || "",
     budget: Number(input.budget || 0),
     stagingArea: input.stagingArea || "",
     accessRoute: input.accessRoute || "",
+    ...(hasSiteCoords ? { siteCoords: coords } : {}),
   };
 }
 

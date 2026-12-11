@@ -15,6 +15,7 @@ import {
 } from "./ProjectDetailClientView";
 import { formatThaiDate, workTypeLabel, projectStatusLabel } from "@/lib/utils";
 import { canManageProjects, type ProjectForm, type WorkPackageItem } from "@/lib/project-form";
+import { parseSiteCoords } from "@/lib/maps/route-utils";
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>;
@@ -254,6 +255,7 @@ export default async function ProjectDetailPage({
     startDate: formatThaiDate(dbProject.startDate),
     targetDate: formatThaiDate(dbProject.targetDate),
     siteAddress: dbProject.siteAddress || "—",
+    siteCoords: parseSiteCoords(dbProject.formDetails),
     stagingArea: formExtra.stagingArea || "—",
     accessRoute: formExtra.accessRoute || "—",
     readiness: dbProject.notes || "—",

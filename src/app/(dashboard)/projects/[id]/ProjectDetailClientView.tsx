@@ -46,6 +46,8 @@ import type { ProjectPhotosData } from "@/lib/project-photos";
 import { ProjectDocumentsView } from "@/components/documents/ProjectDocumentsView";
 import type { ProjectDocumentsData } from "@/lib/project-documents";
 import { StepProgressBar } from "@/components/common/StepProgressBar";
+import { ProjectSiteMap } from "@/components/maps/ProjectSiteMap";
+import { routeForTrip, type GeoPoint } from "@/lib/maps/route-utils";
 import "./project-detail.css";
 import "./project-kpi.css";
 
@@ -63,6 +65,7 @@ export interface ProjectDetailData {
   startDate: string;
   targetDate: string;
   siteAddress: string;
+  siteCoords?: GeoPoint | null;
   stagingArea: string;
   accessRoute: string;
   readiness: string;
@@ -376,6 +379,18 @@ export function ProjectDetailClientView({
                     </div>
                   </div>
                 </div>
+
+                <ProjectSiteMap
+                  projectName={project.name}
+                  siteAddress={project.siteAddress}
+                  siteCoords={project.siteCoords}
+                  fallbackCoords={
+                    transportTrips[0]?.gpsRoute
+                      ? routeForTrip(transportTrips[0].gpsRoute).at(-1) ?? null
+                      : null
+                  }
+                  height={200}
+                />
               </div>
 
               {/* Card 2: ผู้รับผิดชอบหลัก (ฝ่ายงาน 6 บทบาท - 2 คอลัมน์) */}

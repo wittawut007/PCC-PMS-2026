@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { budgetBelongsToProject } from "@/lib/project-finance";
+import { parseTripGpsRoute } from "@/lib/maps/route-utils";
 import {
   DashboardClientView,
   ProjectDashboardItem,
@@ -67,6 +68,7 @@ function mapAuditActivity(log: {
   });
 
   return {
+    logId: log.id.toString(),
     id: log.entityId || log.id.toString(),
     projectId: log.projectId || "",
     projectName: log.project?.name || "ทั้งระบบ",
@@ -186,8 +188,11 @@ export default async function DashboardPage() {
     id: t.tripNo,
     projectId: t.projectId || "",
     projectName: t.project?.name || "ไม่ระบุโครงการ",
+    origin: t.origin || "คลังสินค้า PCC",
+    destination: t.destination || "หน้างานโครงการ",
     eta: t.scheduledAt ? t.scheduledAt.toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }) : "",
     status: mapTripStatus(t.status),
+    gpsRoute: parseTripGpsRoute(t.gpsRoute),
   }));
 
   const mappedActivities: ActivityDashboardItem[] = recentLogs.map(mapAuditActivity);

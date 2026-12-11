@@ -42,6 +42,8 @@ export interface ProjectForm {
   type: "F" | "RW" | "RWF" | "PT";
   client: string;
   location: string;
+  siteLat?: string;
+  siteLng?: string;
   contract: string;
   contractType: string;
   paymentTerms: string;

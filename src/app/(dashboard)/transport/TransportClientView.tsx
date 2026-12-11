@@ -22,6 +22,12 @@ import {
   Plus,
 } from "lucide-react";
 import "./transport-dashboard.css";
+import { InteractiveTransportMap } from "@/components/maps/InteractiveTransportMap";
+import {
+  googleRouteUrl,
+  routeForTrip,
+  type TripGpsRoute,
+} from "@/lib/maps/route-utils";
 
 export interface TripDetailData {
   id: string;
@@ -49,6 +55,7 @@ export interface TripDetailData {
   arrivedAt?: string | null;
   deliveredAt?: string | null;
   etaTime?: string;
+  gpsRoute?: TripGpsRoute | null;
   receiving?: {
     id: string;
     goodQty: number;
@@ -97,6 +104,9 @@ export function TransportClientView({
   const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
   const [receiptFilter, setReceiptFilter] = useState("");
+  const [routeOverrides, setRouteOverrides] = useState<
+    Record<string, TripGpsRoute>
+  >({});
 
   const handleProjectSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = e.target.value;
@@ -482,69 +492,35 @@ export function TransportClientView({
                 เส้นทางการขนส่ง
               </h2>
               <a
-                href={`https://maps.google.com/?q=${encodeURIComponent(activeTrip.destination)}`}
+                href={googleRouteUrl(
+                  routeForTrip(
+                    routeOverrides[activeTrip.id] ?? activeTrip.gpsRoute
+                  )
+                )}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="text-xs text-[#1675ff] font-semibold hover:underline flex items-center gap-1"
               >
                 เปิด Google Maps ↗
               </a>
             </div>
 
-            <div className="td-map">
-              <div className="td-map-scene">
-                <svg
-                  className="td-map-art"
-                  viewBox="0 0 900 320"
-                  preserveAspectRatio="xMidYMid slice"
-                  aria-hidden="true"
-                >
-                  <rect x="-400" y="-350" width="1700" height="1400" fill="#edf2f2" />
-                  {/* Decorative road blocks */}
-                  <path d="M400 -30C530 55 325 110 430 180S540 250 490 350" fill="none" stroke="#bddff3" strokeWidth="23" />
-                  <path d="M-30 85 155 105 285 60 490 70 650 10 880 25" fill="none" stroke="#fff" strokeWidth="13" />
-                  <path d="M-30 260 155 215 310 254 500 270 675 235 900 255" fill="none" stroke="#fff" strokeWidth="13" />
-                  {/* Highway */}
-                  <path d="M-20 170 200 160 380 187 565 186 790 110 940 130" fill="none" stroke="#ffdc91" strokeWidth="6" />
-                  {/* Demo route */}
-                  <path
-                    d="M140 157C225 145 268 175 340 186S455 191 550 186 665 135 710 143 755 163 790 110"
-                    fill="none"
-                    stroke="#1675ff"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                  />
-                  {/* Origin pin */}
-                  <g transform="translate(140 157)">
-                    <circle cy="-16" r="14" fill="#09a65f" />
-                    <circle cy="-16" r="5" fill="white" />
-                  </g>
-                  {/* Destination pin */}
-                  <g transform="translate(790 110)">
-                    <circle cy="-16" r="14" fill="#ed4053" />
-                    <circle cy="-16" r="5" fill="white" />
-                  </g>
-                  {/* Simulated truck */}
-                  <g transform={`translate(${currentStep >= 3 ? 790 : currentStep === 2 ? 470 : 140} ${currentStep >= 3 ? 110 : currentStep === 2 ? 186 : 157})`}>
-                    <circle r="18" fill="white" stroke="#1675ff" strokeWidth="2" />
-                    <circle r="5" fill="#1675ff" />
-                  </g>
-                </svg>
-              </div>
-
-              <span className="td-map-origin">{activeTrip.origin || "คลังสินค้า PCC"}</span>
-              <span className="td-map-destination">{activeTrip.destination || "หน้างานโครงการ"}</span>
-              <div className="td-map-caption">
-                <b>{activeTrip.tripNo}</b>
-                <span className={`td-status ${activeTrip.status.toLowerCase()}`}>
-                  {statusMap[activeTrip.status]?.label}
-                </span>
-                <small>ตำแหน่ง GPS จำลอง</small>
-              </div>
-              <span className="td-map-note">
-                แผนภาพเส้นทางระบบ · พิกัด GPS จำลองจากระบบขนส่ง
-              </span>
-            </div>
+            <InteractiveTransportMap
+              tripId={activeTrip.id}
+              tripNo={activeTrip.tripNo}
+              status={activeTrip.status}
+              statusLabel={statusMap[activeTrip.status]?.label || activeTrip.status}
+              statusTone={activeTrip.status.toLowerCase()}
+              origin={activeTrip.origin || "คลังสินค้า PCC"}
+              destination={activeTrip.destination || "หน้างานโครงการ"}
+              gpsRoute={routeOverrides[activeTrip.id] ?? activeTrip.gpsRoute}
+              onRouteSaved={(savedRoute) =>
+                setRouteOverrides((prev) => ({
+                  ...prev,
+                  [activeTrip.id]: savedRoute,
+                }))
+              }
+            />
 
             <div className="td-map-legend">
               <span>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Noto_Sans_Thai, Noto_Sans } from "next/font/google";
+import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 const notoSansThai = Noto_Sans_Thai({

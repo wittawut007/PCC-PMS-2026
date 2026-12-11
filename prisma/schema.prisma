@@ -392,6 +392,7 @@ model TransportTrip {
   arrivedAt        DateTime?        @map("arrived_at")
   deliveredAt      DateTime?        @map("delivered_at")
   timeline         Json             @default("[]")
+  gpsRoute         Json?            @map("gps_route")
   notes            String?
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
