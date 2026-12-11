@@ -28,9 +28,14 @@ import {
   ArrowDownUp,
   Check,
   X,
+  Pencil,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 import "./projects-dashboard.css";
 import { CallyDatePicker } from "@/components/common/CallyDatePicker";
+import { canManageProjects } from "@/lib/project-form";
+import { deleteProjectAction } from "@/app/actions/project";
 
 export interface ProjectItem {
   id: string;
@@ -146,6 +151,31 @@ export function ProjectsClientView({
   currentUser,
 }: ProjectsClientViewProps) {
   const router = useRouter();
+  const canManage = canManageProjects(currentUser?.role);
+  const [projects, setProjects] = useState<ProjectItem[]>(initialProjects);
+  const [deleteTarget, setDeleteTarget] = useState<ProjectItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setProjects(initialProjects);
+  }, [initialProjects]);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteProjectAction(deleteTarget.id);
+      setProjects((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      router.refresh();
+    } catch (err: unknown) {
+      setDeleteError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการลบโครงการ");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // Filters State
   const [query, setQuery] = useState("");
@@ -206,13 +236,13 @@ export function ProjectsClientView({
   // Extract distinct PM names
   const managers = useMemo(() => {
     return Array.from(
-      new Set(initialProjects.map((p) => p.pmName).filter(Boolean))
+      new Set(projects.map((p) => p.pmName).filter(Boolean))
     );
-  }, [initialProjects]);
+  }, [projects]);
 
   // Base Filtering (Period & Search & Type & Manager)
   const baseProjects = useMemo(() => {
-    return initialProjects.filter((p) => {
+    return projects.filter((p) => {
       // Query search
       if (query.trim()) {
         const q = query.toLowerCase();
@@ -250,7 +280,7 @@ export function ProjectsClientView({
       return true;
     });
   }, [
-    initialProjects,
+    projects,
     query,
     selectedType,
     selectedManager,
@@ -1035,6 +1065,7 @@ export function ProjectsClientView({
                 <th>การเบิกจ่ายคลัง</th>
                 <th>กำหนดส่ง</th>
                 <th>สถานะ</th>
+                {canManage && <th className="text-center">จัดการ</th>}
               </tr>
             </thead>
             <tbody>
@@ -1170,13 +1201,45 @@ export function ProjectsClientView({
                         <small>{p.attentionCount} เรื่องต้องติดตาม</small>
                       )}
                     </td>
+
+                    {/* Manage */}
+                    {canManage && (
+                      <td
+                        data-label="จัดการ"
+                        className="text-center whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center justify-center gap-1">
+                          <Link
+                            href={`/projects/${p.id}/edit`}
+                            title="แก้ไขโครงการ"
+                            aria-label={`แก้ไขโครงการ ${p.name}`}
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-[#075DD8] hover:bg-blue-50 transition-colors"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Link>
+                          <button
+                            type="button"
+                            title="ลบโครงการ"
+                            aria-label={`ลบโครงการ ${p.name}`}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setDeleteTarget(p);
+                            }}
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
 
               {sortedProjects.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                  <td colSpan={canManage ? 10 : 9} className="py-12 text-center text-slate-400">
                     <p className="font-semibold text-sm text-slate-600">
                       ไม่พบโครงการที่ตรงกับตัวกรอง
                     </p>
@@ -1432,6 +1495,77 @@ export function ProjectsClientView({
           </div>
         </Link>
       </div>
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-project-title"
+        >
+          <div className="bg-white rounded-2xl border border-[#DCE5F2] shadow-xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 id="delete-project-title" className="text-base font-bold text-[#0D255B]">
+                  ยืนยันการลบโครงการ
+                </h3>
+                <p className="text-xs text-[#596780] leading-relaxed">
+                  คุณต้องการลบโครงการ{" "}
+                  <span className="font-semibold text-[#0D255B]">
+                    {deleteTarget.code} · {deleteTarget.name}
+                  </span>{" "}
+                  ใช่หรือไม่?
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-rose-50/70 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-800 leading-relaxed">
+              การลบโครงการจะลบข้อมูลสัญญา แผนงาน ชุดงาน คำขอเบิกวัสดุ เที่ยวขนส่ง และรายการตรวจ QC/NCR ที่เกี่ยวข้องทั้งหมดออกจากระบบถาวร
+            </div>
+
+            {deleteError && (
+              <div className="rounded-xl bg-rose-100 border border-rose-300 px-3.5 py-2 text-xs font-medium text-rose-800">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteError(null);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#596780] bg-white border border-[#DCE5F2] hover:bg-[#F5F8FC] disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>กำลังลบ...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>ยืนยันลบโครงการ</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

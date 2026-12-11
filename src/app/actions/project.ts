@@ -112,10 +112,22 @@ export async function createProjectAction(input: CreateProjectInput) {
     throw new Error("คุณไม่มีสิทธิ์สร้างโครงการ");
   }
 
-  // Generate project code: find latest project code for 2026
-  const count = await prisma.project.count();
-  const nextNum = 26001 + count;
-  const projectCode = `PCC-${nextNum}`;
+  // Generate project code using max existing numeric suffix + 1 to avoid collisions after deletions
+  const existingCodes = await prisma.project.findMany({
+    where: { code: { startsWith: "PCC-" } },
+    select: { code: true },
+  });
+  let maxNum = 26000;
+  for (const row of existingCodes) {
+    const match = /^PCC-(\d+)$/.exec(row.code);
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n >= 26001 && n < 100000 && n > maxNum) {
+        maxNum = n;
+      }
+    }
+  }
+  const projectCode = `PCC-${maxNum + 1}`;
 
   // Validate weight sum
   const totalWeight = input.packages.reduce((sum, p) => sum + Number(p.weight || 0), 0);
@@ -522,4 +534,77 @@ export async function updateProjectAction(
   revalidatePath("/planning");
 
   return { success: true, projectId: updated.id, projectCode: updated.code };
+}
+
+export async function deleteProjectAction(projectId: string) {
+  const session = await auth();
+  if (!session?.user) {
+    throw new Error("กรุณาเข้าสู่ระบบก่อนทำรายการ");
+  }
+  if (!canManageProjects(session.user.role)) {
+    throw new Error("คุณไม่มีสิทธิ์ลบโครงการ");
+  }
+
+  const existing = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, code: true, name: true },
+  });
+  if (!existing) {
+    throw new Error("ไม่พบข้อมูลโครงการที่ต้องการลบ");
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const contracts = await tx.contract.findMany({
+      where: { projectId },
+      select: { id: true },
+    });
+    const contractIds = contracts.map((c) => c.id);
+    if (contractIds.length > 0) {
+      const periods = await tx.billingPeriod.findMany({
+        where: { contractId: { in: contractIds } },
+        select: { id: true },
+      });
+      const periodIds = periods.map((p) => p.id);
+      if (periodIds.length > 0) {
+        await tx.payment.deleteMany({ where: { periodId: { in: periodIds } } });
+      }
+      await tx.billingPeriod.deleteMany({ where: { contractId: { in: contractIds } } });
+      await tx.contract.deleteMany({ where: { id: { in: contractIds } } });
+    }
+
+    await tx.auditLog.deleteMany({ where: { projectId } });
+    await tx.evidenceFile.deleteMany({ where: { projectId } });
+    await tx.dailyLog.deleteMany({ where: { projectId } });
+    await tx.ncrRecord.deleteMany({ where: { projectId } });
+    await tx.workflowRecord.deleteMany({ where: { projectId } });
+    await tx.productionOrder.deleteMany({ where: { projectId } });
+    await tx.transportTrip.deleteMany({ where: { projectId } });
+    await tx.materialRequest.deleteMany({ where: { projectId } });
+    await tx.drawing.deleteMany({ where: { projectId } });
+    await tx.task.deleteMany({ where: { projectId } });
+    await tx.publication.deleteMany({ where: { projectId } });
+    await tx.project.delete({ where: { id: projectId } });
+
+    await tx.auditLog.create({
+      data: {
+        userId: session.user.id,
+        projectId: null,
+        entityId: projectId,
+        action: "PROJECT_DELETED",
+        data: {
+          title: existing.name,
+          reference: existing.code,
+        },
+      },
+    });
+  });
+
+  revalidatePath("/projects");
+  revalidatePath("/dashboard");
+  revalidatePath("/planning");
+  revalidatePath("/costs");
+  revalidatePath("/reports");
+  revalidatePath("/approvals");
+
+  return { success: true, deletedId: projectId, deletedCode: existing.code };
 }
