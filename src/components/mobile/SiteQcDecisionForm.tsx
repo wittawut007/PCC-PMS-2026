@@ -3,12 +3,14 @@
 import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, MapPin, ShieldCheck } from "lucide-react";
 import { decideMobileQcInspectionAction } from "@/app/actions/mobile-site";
 import {
-  MobilePhotoUploader,
-  type UploadedMobilePhoto,
-} from "./MobilePhotoUploader";
+  MobileCameraCapture,
+  formatCaptureTime,
+  formatCoords,
+  type CapturedMobilePhoto,
+} from "./MobileCameraCapture";
 import { MobileReviewSheet } from "./MobileReviewSheet";
 
 interface ChecklistItem {
@@ -26,6 +28,7 @@ interface SiteQcDecisionFormProps {
   initialChecklist: ChecklistItem[];
   initialNotes: string;
   existingPhotos: string[];
+  backHref?: string;
 }
 
 const DEFAULT_CHECKLIST: ChecklistItem[] = [
@@ -44,6 +47,7 @@ export function SiteQcDecisionForm({
   initialChecklist,
   initialNotes,
   existingPhotos,
+  backHref,
 }: SiteQcDecisionFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -53,7 +57,7 @@ export function SiteQcDecisionForm({
   );
   const [decision, setDecision] = useState<"APPROVED" | "RE_INSPECT" | "REJECTED">("APPROVED");
   const [notes, setNotes] = useState(initialNotes);
-  const [photos, setPhotos] = useState<UploadedMobilePhoto[]>([]);
+  const [photos, setPhotos] = useState<CapturedMobilePhoto[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [showReview, setShowReview] = useState(false);
   const [doneResult, setDoneResult] = useState<{ status: string; ncrCode?: string | null } | null>(
@@ -85,6 +89,7 @@ export function SiteQcDecisionForm({
           decision,
           notes,
           checklist,
+          photoIds: photos.map((p) => p.id),
           photoUrls: photos.map((p) => p.url),
         });
         setShowReview(false);
@@ -117,7 +122,7 @@ export function SiteQcDecisionForm({
           </p>
         </aside>
         <Link
-          href={`/m/site/qc?projectId=${encodeURIComponent(projectId)}`}
+          href={backHref || `/m/site/qc?projectId=${encodeURIComponent(projectId)}`}
           className="m-button"
         >
           กลับหน้ารายการตรวจ QC
@@ -206,17 +211,19 @@ export function SiteQcDecisionForm({
           </section>
 
           <section className="m-card">
-            <MobilePhotoUploader
+            <MobileCameraCapture
               projectId={projectId}
               category="qc"
               reference={inspectionNo}
               photos={photos}
               onChange={setPhotos}
-              helperText="แนบภาพหลักฐานการตรวจ QC"
+              title="ภาพถ่ายหลักฐานการตรวจ QC"
+              required={false}
+              helperText="ถ่ายจากกล้องเท่านั้น · ระบบบีบอัดภาพและบันทึกวันที่ เวลา และพิกัด GPS อัตโนมัติ"
             />
           </section>
 
-          {error && (
+          {error && !showReview && (
             <div className="m-info red flex items-start gap-2 text-xs" role="alert">
               <AlertTriangle className="w-4 h-4 text-[#B72839] shrink-0 mt-0.5" />
               <span>{error}</span>
@@ -240,13 +247,42 @@ export function SiteQcDecisionForm({
               },
               { label: "หมายเหตุ", value: notes || "—" },
             ]}
-            photos={photos}
             busy={isPending}
             error={error}
             confirmLabel="ยืนยันลงผลตรวจ QC"
             onConfirm={handleConfirm}
             onClose={() => setShowReview(false)}
-          />
+          >
+            {photos.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold text-[#0D2B62]">
+                  ภาพถ่ายการตรวจ QC ({photos.length} ภาพ)
+                </div>
+                {photos.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex gap-2.5 p-2 rounded-xl border border-[#E3ECF7] bg-[#F8FAFD]"
+                  >
+                    <img
+                      src={p.url}
+                      alt={p.filename}
+                      className="w-14 h-14 rounded-lg object-cover bg-[#EDF4FF] shrink-0"
+                    />
+                    <div className="min-w-0 text-[11px] text-[#425C80] space-y-0.5">
+                      <div className="flex items-center gap-1">
+                        <Clock className="w-3 h-3 shrink-0" />
+                        {formatCaptureTime(p.capturedAt)}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{formatCoords(p)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </MobileReviewSheet>
         </form>
       )}
     </div>

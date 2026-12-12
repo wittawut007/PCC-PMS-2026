@@ -103,6 +103,8 @@
 
 .installation-timeline .iq-add-log { display: flex; align-items: center; justify-content: center; background: #075dd8; color: white; font-size: 14px; font-weight: 600; padding: 10px 16px; border-radius: 9px; white-space: nowrap; }
 .installation-timeline .iq-add-log:hover { background: #004ab3; }
+.installation-timeline .iq-add-log.iq-add-qc { background: #059669; }
+.installation-timeline .iq-add-log.iq-add-qc:hover { background: #047857; }
 
 .installation-timeline .iq-source { display: inline-block; color: #647fa5; background: #f2f6fc; border-radius: 5px; padding: 3px 8px; font-size: 12px; margin-top: 5px; }
 

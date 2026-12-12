@@ -14,6 +14,7 @@ export default async function ApprovalsPage({ searchParams }: ApprovalsPageProps
       tasks={data.tasks}
       counts={data.counts}
       currentTab={data.currentTab}
+      projectId={projectId}
     />
   );
 }

@@ -18,6 +18,7 @@ interface SiteNcrActionFormProps {
   status: string;
   canFix: boolean;
   canClose: boolean;
+  backHref?: string;
 }
 
 export function SiteNcrActionForm({
@@ -27,6 +28,7 @@ export function SiteNcrActionForm({
   status,
   canFix,
   canClose,
+  backHref,
 }: SiteNcrActionFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -53,7 +55,7 @@ export function SiteNcrActionForm({
           </div>
         </aside>
         <Link
-          href={`/m/site/qc?projectId=${encodeURIComponent(projectId)}`}
+          href={backHref || `/m/site/qc?projectId=${encodeURIComponent(projectId)}`}
           className="m-button secondary"
         >
           กลับหน้าตรวจงานและ NCR

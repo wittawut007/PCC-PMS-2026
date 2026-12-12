@@ -21,6 +21,7 @@ export default async function SiteQcDetailPage({ params }: SiteQcDetailPageProps
     include: {
       project: { select: { id: true, code: true, name: true } },
       workPackage: { select: { code: true, name: true, zone: true } },
+      task: { select: { id: true, code: true, name: true, status: true, isGate: true } },
     },
   });
 
@@ -86,6 +87,11 @@ export default async function SiteQcDetailPage({ params }: SiteQcDetailPageProps
         </div>
 
         <div className="text-xs text-[#64799B] space-y-0.5">
+          {inspection.task && (
+            <div className="font-bold text-[#0964DE]">
+              จุดอนุมัติที่เชื่อมโยง: {inspection.task.code} · {inspection.task.name}
+            </div>
+          )}
           <div>แบบอ้างอิง: {inspection.drawingRef || "—"}</div>
           <div>ผู้ตรวจ: {inspection.inspector || "รอผู้ตรวจ QC"}</div>
           <div>

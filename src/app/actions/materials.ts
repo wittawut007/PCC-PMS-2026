@@ -1,6 +1,7 @@
 "use server";
 
 import { auditedMutation } from "@/lib/project-audit";
+import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { RecordStatus, ProductionStatus } from "@prisma/client";
@@ -313,11 +314,12 @@ export async function createMaterialRequestAction(formData: {
   submitForApproval?: boolean;
 }) {
   try {
+    const session = await auth();
     const count = await prisma.materialRequest.count();
     const requestNo = `REQ-26${String(count + 1).padStart(4, "0")}`;
 
     const mr = await auditedMutation({ projectId: formData.projectId, action: "MATERIAL_REQUEST_CREATED", data: { title: "สร้างคำขอวัสดุ", reference: requestNo, ...formData } }, async tx => {
-    return await tx.materialRequest.create({
+    const createdMr = await tx.materialRequest.create({
       data: {
         requestNo,
         projectId: formData.projectId,
@@ -340,9 +342,41 @@ export async function createMaterialRequestAction(formData: {
       },
     });
 
+    if (formData.submitForApproval) {
+      const pkg = await tx.workPackage.findFirst({
+        where: { id: formData.packageId, projectId: formData.projectId },
+        select: { code: true },
+      });
+      await tx.approvalTask.create({
+        data: {
+          projectId: formData.projectId,
+          requestCode: requestNo,
+          title: "ขอเบิกวัสดุ",
+          category: "MATERIAL",
+          requestedBy: session?.user?.name || "ผู้ขอเบิกวัสดุ",
+          assignedRole: "PM",
+          packageCode: pkg?.code ?? null,
+          bomRef: formData.drawingRev || "Rev.03",
+          requiredDate: new Date(formData.neededBy),
+          dueDate: new Date(formData.neededBy),
+          status: "PENDING",
+          statusLabel: "รอ PM",
+          tabGroup: "WAITING_ME",
+          details: {
+            summary: formData.items.map((i) => `${i.description} ${i.quantity} ${i.unit}`).join(", "),
+            notes: formData.notes || "",
+          },
+          referenceDoc: requestNo,
+        },
+      });
+    }
+
+    return createdMr;
+
     });
 
     revalidatePath("/materials");
+    revalidatePath("/approvals");
     revalidatePath(`/projects/${formData.projectId}`);
 
     return { success: true, requestId: mr.id, requestNo };

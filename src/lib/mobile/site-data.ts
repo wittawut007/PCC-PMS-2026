@@ -2,6 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { documentCategories, getProjectDocuments } from "@/lib/project-documents";
 import { formatThaiDate } from "@/lib/utils";
 import { WorkType, TaskStatus, TripStatus } from "@prisma/client";
+import {
+  isApprovalCheckpointTask,
+  isTaskCompletedForFlow,
+} from "./task-checkpoints";
 
 export interface SiteMobileProjectOption {
   id: string;
@@ -29,6 +33,7 @@ export interface SiteMobileTaskItem {
   plannedRange: string;
   readyToAct: boolean;
   blockerTitle: string | null;
+  activeInspection: { id: string; inspectionNo: string; status: string } | null;
 }
 
 export interface SiteMobilePackageItem {
@@ -53,6 +58,9 @@ export interface SiteMobileInspectionItem {
   id: string;
   inspectionNo: string;
   packageCode: string;
+  taskId: string | null;
+  taskCode: string | null;
+  taskName: string | null;
   scope: string;
   status: string;
   inspector: string;
@@ -218,7 +226,10 @@ export async function getSiteMobileData(
       }),
       prisma.qcInspection.findMany({
         where: { projectId: currentProject.id },
-        include: { workPackage: { select: { code: true } } },
+        include: {
+          workPackage: { select: { code: true } },
+          task: { select: { id: true, code: true, name: true } },
+        },
         orderBy: { createdAt: "desc" },
       }),
       prisma.ncrRecord.findMany({
@@ -242,6 +253,20 @@ export async function getSiteMobileData(
       getProjectDocuments(currentProject.id),
     ]);
 
+  const latestInspectionByTaskId = new Map<
+    string,
+    { id: string; inspectionNo: string; status: string }
+  >();
+  for (const ins of rawInspections) {
+    if (ins.taskId && !latestInspectionByTaskId.has(ins.taskId)) {
+      latestInspectionByTaskId.set(ins.taskId, {
+        id: ins.id,
+        inspectionNo: ins.inspectionNo,
+        status: ins.status,
+      });
+    }
+  }
+
   const packages: SiteMobilePackageItem[] = rawPackages.map((pkg) => {
     const target = Number(pkg.target) || 0;
     const doneQty = pkg.dailyLogs.reduce((sum, l) => sum + (Number(l.quantity) || 0), 0);
@@ -251,7 +276,7 @@ export async function getSiteMobileData(
 
     const completedSet = new Set<string>();
     for (const t of pkg.tasks) {
-      if (t.status === TaskStatus.DONE || t.status === TaskStatus.QC_PASSED || t.status === TaskStatus.SKIPPED) {
+      if (isTaskCompletedForFlow(t)) {
         completedSet.add(t.code);
       }
     }
@@ -263,10 +288,8 @@ export async function getSiteMobileData(
           ? t.dependsOn.every((dep) => completedSet.has(dep))
           : !prevTask || completedSet.has(prevTask.code);
 
-      const isDone =
-        t.status === TaskStatus.DONE ||
-        t.status === TaskStatus.QC_PASSED ||
-        t.status === TaskStatus.SKIPPED;
+      const isCheckpoint = isApprovalCheckpointTask(t);
+      const isDone = isTaskCompletedForFlow({ ...t, isGate: isCheckpoint });
 
       const blockerTask =
         !depsMet && t.dependsOn.length > 0
@@ -288,21 +311,17 @@ export async function getSiteMobileData(
         name: t.name,
         stepIndex: t.stepIndex,
         status: t.status,
-        isGate: t.isGate,
-        gateCode: t.gateCode,
+        isGate: isCheckpoint,
+        gateCode: t.gateCode || (isCheckpoint ? t.code : null),
         plannedRange: `${startStr} – ${endStr}`,
         readyToAct: !isDone && depsMet,
         blockerTitle: blockerTask ? `${blockerTask.code} · ${blockerTask.name}` : null,
+        activeInspection: latestInspectionByTaskId.get(t.id) ?? null,
       };
     });
 
     const totalSteps = tasks.length;
-    const completedSteps = tasks.filter(
-      (t) =>
-        t.status === TaskStatus.DONE ||
-        t.status === TaskStatus.QC_PASSED ||
-        t.status === TaskStatus.SKIPPED
-    ).length;
+    const completedSteps = tasks.filter((t) => isTaskCompletedForFlow(t)).length;
     const pendingSteps = Math.max(0, totalSteps - completedSteps);
     const stepsPct = totalSteps > 0 ? Math.round((completedSteps / totalSteps) * 100) : 0;
     const donePct = target > 0 ? Math.min(100, Math.round((doneQty / target) * 100)) : 0;
@@ -333,12 +352,7 @@ export async function getSiteMobileData(
   const totalSteps = packages.reduce((sum, p) => sum + p.totalSteps, 0);
 
   const priorityTasks = allTasks
-    .filter(
-      (t) =>
-        t.status !== TaskStatus.DONE &&
-        t.status !== TaskStatus.QC_PASSED &&
-        t.status !== TaskStatus.SKIPPED
-    )
+    .filter((t) => !isTaskCompletedForFlow(t))
     .sort((a, b) => Number(b.readyToAct) - Number(a.readyToAct) || a.stepIndex - b.stepIndex)
     .slice(0, 6);
 
@@ -346,6 +360,9 @@ export async function getSiteMobileData(
     id: ins.id,
     inspectionNo: ins.inspectionNo,
     packageCode: ins.workPackage?.code || "—",
+    taskId: ins.taskId ?? null,
+    taskCode: ins.task?.code ?? null,
+    taskName: ins.task?.name ?? null,
     scope: ins.scope || "ตรวจรับคุณภาพงานติดตั้ง",
     status: ins.status,
     inspector: ins.inspector || "เจ้าหน้าที่ QC",

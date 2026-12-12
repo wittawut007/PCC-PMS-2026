@@ -45,7 +45,8 @@ function LoginForm() {
   // Dynamic branding text based on user input (matching web-demo line 57)
   const lowerUser = username.trim().toLowerCase();
   const isDriver = lowerUser.includes("driver") || lowerUser.includes("transport");
-  const isSiteOrQc = lowerUser.includes("site") || lowerUser.includes("qc");
+  const isQc = lowerUser.includes("qc");
+  const isSite = lowerUser.includes("site");
 
   let brandTitle = "PCC PMS";
   let subbrandTitle = "P R O J E C T   M A N A G E M E N T   S Y S T E M";
@@ -55,10 +56,14 @@ function LoginForm() {
     brandTitle = "PCC DELIVERY";
     subbrandTitle = "TRANSPORT OPERATIONS";
     introTitle = "สำหรับพนักงานขนส่งและผู้ที่ได้รับมอบหมาย";
-  } else if (isSiteOrQc) {
-    brandTitle = "PCC PMS";
+  } else if (isQc) {
+    brandTitle = "PCC QC";
+    subbrandTitle = "QUALITY CONTROL";
+    introTitle = "สำหรับเจ้าหน้าที่ตรวจคุณภาพ (QC Inspector)";
+  } else if (isSite) {
+    brandTitle = "PCC SITE";
     subbrandTitle = "SITE OPERATIONS";
-    introTitle = "สำหรับเจ้าหน้าที่หน้างานและผู้ตรวจ QC";
+    introTitle = "สำหรับเจ้าหน้าที่หน้างาน (Site Engineer)";
   }
 
   async function handleSubmit(e: React.FormEvent) {

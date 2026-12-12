@@ -4,6 +4,7 @@ import { auditedMutation } from "@/lib/project-audit";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { revalidatePath } from "next/cache";
+import { RecordStatus, TaskStatus, WorkPackageStatus } from "@prisma/client";
 import { getProjectDocuments } from "@/lib/project-documents";
 import { getProjectPhotos } from "@/lib/project-photos";
 
@@ -665,6 +666,7 @@ export async function processApprovalTaskAction(taskId: string, action: "APPROVE
     throw new Error("ไม่อนุญาตให้อนุมัติรายการที่ตนเองเป็นผู้ยื่นขอ (Segregation of Duties)");
   }
 
+  const actorName = session.user.name || session.user.email || "ผู้อนุมัติ";
   const updated = await auditedMutation({ projectId: task.projectId, action: action === "APPROVE" ? "APPROVE_TASK" : "REJECT_TASK", entityId: taskId, data: { title: task.title, reference: task.requestCode, before: { status: task.status }, after: { status: action === "APPROVE" ? "APPROVED" : "REJECTED", comment: comment || null } } }, async tx => {
   const updated = await tx.approvalTask.update({
     where: { id: taskId },
@@ -672,13 +674,132 @@ export async function processApprovalTaskAction(taskId: string, action: "APPROVE
       status: action === "APPROVE" ? "APPROVED" : "REJECTED",
       statusLabel: action === "APPROVE" ? "อนุมัติแล้ว" : "ส่งกลับแก้ไข",
       tabGroup: action === "APPROVE" ? "HISTORY" : "RETURNED",
-      assignedTo: session.user.name || session.user.email || "ผู้อนุมัติ",
+      assignedTo: actorName,
     },
   });
+
+  if (task.category === "MATERIAL") {
+    await tx.materialRequest.updateMany({
+      where: { projectId: task.projectId, requestNo: task.requestCode },
+      data: { status: action === "APPROVE" ? RecordStatus.APPROVED : RecordStatus.REJECTED },
+    });
+  } else if (task.category === "QC") {
+    const ins = await tx.qcInspection.findFirst({
+      where: { projectId: task.projectId, inspectionNo: task.requestCode },
+    });
+    if (ins) {
+      await tx.qcInspection.update({
+        where: { id: ins.id },
+        data: {
+          status: action === "APPROVE" ? "APPROVED" : "RE_INSPECT",
+          inspector: actorName,
+          inspectedAt: new Date(),
+          ...(comment ? { notes: comment } : {}),
+        },
+      });
+      if (ins.taskId) {
+        const linkedTask = await tx.task.findUnique({
+          where: { id: ins.taskId },
+          select: { id: true, code: true, gateCode: true },
+        });
+        if (linkedTask) {
+          await tx.task.update({
+            where: { id: linkedTask.id },
+            data:
+              action === "APPROVE"
+                ? { status: TaskStatus.QC_PASSED, actualEnd: new Date() }
+                : { status: TaskStatus.BLOCKED },
+          });
+          const gateCodes = [
+            ...new Set([linkedTask.gateCode, linkedTask.code].filter((c): c is string => Boolean(c))),
+          ];
+          if (gateCodes.length > 0) {
+            await tx.approvalGate.updateMany({
+              where: { projectId: task.projectId, gateCode: { in: gateCodes } },
+              data: {
+                status: action === "APPROVE" ? "APPROVED" : "REJECTED",
+                approver: actorName,
+              },
+            });
+          }
+        }
+      }
+      if (action === "APPROVE" && ins.packageId) {
+        const logsToVerify = await tx.dailyLog.findMany({
+          where: { projectId: task.projectId, packageId: ins.packageId, qcStatus: "NOT_VERIFIED" },
+          select: { taskId: true },
+        });
+        await tx.dailyLog.updateMany({
+          where: { projectId: task.projectId, packageId: ins.packageId, qcStatus: "NOT_VERIFIED" },
+          data: { qcStatus: "VERIFIED" },
+        });
+        const donePromoted = await tx.task.updateMany({
+          where: { projectId: task.projectId, packageId: ins.packageId, isGate: false, status: TaskStatus.DONE },
+          data: { status: TaskStatus.QC_PASSED, actualEnd: new Date() },
+        });
+        if (donePromoted.count === 0) {
+          const linkedTaskIds = [...new Set(logsToVerify.map((l) => l.taskId).filter((id): id is string => Boolean(id)))];
+          if (linkedTaskIds.length > 0) {
+            await tx.task.updateMany({
+              where: { id: { in: linkedTaskIds }, projectId: task.projectId, packageId: ins.packageId, isGate: false, status: TaskStatus.IN_PROGRESS },
+              data: { status: TaskStatus.QC_PASSED, actualEnd: new Date() },
+            });
+          }
+        }
+        const pkgTasks = await tx.task.findMany({
+          where: { projectId: task.projectId, packageId: ins.packageId, isGate: false, status: { not: TaskStatus.SKIPPED } },
+          select: { status: true },
+        });
+        const allQcPassed = pkgTasks.length > 0 && pkgTasks.every((t) => t.status === TaskStatus.QC_PASSED);
+        await tx.workPackage.update({
+          where: { id: ins.packageId },
+          data: { status: allQcPassed ? WorkPackageStatus.COMPLETED : WorkPackageStatus.IN_PROGRESS },
+        });
+      }
+    }
+  } else if (task.category === "GATE") {
+    const gate = await tx.approvalGate.findFirst({
+      where: { projectId: task.projectId, gateCode: task.requestCode },
+    });
+    if (gate) {
+      await tx.approvalGate.update({
+        where: { id: gate.id },
+        data: {
+          status: action === "APPROVE" ? "APPROVED" : "REJECTED",
+          approver: actorName,
+          ...(comment ? { notes: comment } : {}),
+        },
+      });
+      await tx.task.updateMany({
+        where: {
+          projectId: task.projectId,
+          isGate: true,
+          gateCode: task.requestCode,
+          ...(gate.packageId ? { packageId: gate.packageId } : {}),
+        },
+        data: action === "APPROVE" ? { status: TaskStatus.QC_PASSED, actualEnd: new Date() } : { status: TaskStatus.BLOCKED },
+      });
+    }
+  }
 
     return updated;
   });
 
   revalidatePath("/approvals");
+  revalidatePath("/dashboard");
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${task.projectId}`);
+  revalidatePath("/installation");
+  revalidatePath("/materials");
+  revalidatePath("/reports");
+  revalidatePath("/owner");
+  revalidatePath("/m/site");
+  revalidatePath("/m/site/work");
+  revalidatePath("/m/site/daily-log");
+  revalidatePath("/m/site/qc");
+  revalidatePath("/m/qc");
+  revalidatePath("/m/qc/inspections");
+  revalidatePath("/m/qc/ncr");
+  revalidatePath("/m/owner");
   return updated;
 }

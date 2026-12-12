@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CheckCircle2, ChevronRight, ClipboardEdit, Clock } from "lucide-react";
+import { CheckCircle2, ChevronRight, ClipboardEdit, Clock, ShieldCheck } from "lucide-react";
 import { auth } from "@/auth";
 import { getSiteMobileData } from "@/lib/mobile/site-data";
+import { isTaskCompletedForFlow } from "@/lib/mobile/task-checkpoints";
 import { SiteMobileShell } from "@/components/mobile/SiteMobileShell";
-import { MobileProjectPicker } from "@/components/mobile/MobileProjectPicker";
 import { TaskStatus } from "@prisma/client";
 
 interface SiteWorkPageProps {
@@ -50,10 +50,6 @@ export default async function SiteWorkPage({ searchParams }: SiteWorkPageProps) 
         </aside>
       ) : (
         <>
-          <section className="m-card">
-            <MobileProjectPicker projects={data.projects} selectedProjectId={current.id} />
-          </section>
-
           {data.packages.length === 0 ? (
             <aside className="m-info">
               <h2>ยังไม่มีชุดงานในโครงการนี้</h2>
@@ -140,9 +136,26 @@ export default async function SiteWorkPage({ searchParams }: SiteWorkPageProps) 
 
                   <div className="mt-2.5 space-y-2">
                     {pkg.tasks.map((task) => {
-                      const meta = taskStatusMeta(task.status);
-                      const isDone =
-                        task.status === TaskStatus.DONE || task.status === TaskStatus.QC_PASSED;
+                      const isDone = isTaskCompletedForFlow(task);
+                      const isWaitingQc = task.isGate && task.activeInspection?.status === "PENDING";
+                      const isQcFailed =
+                        task.isGate &&
+                        ((task.activeInspection &&
+                          (task.activeInspection.status === "RE_INSPECT" ||
+                            task.activeInspection.status === "REJECTED")) ||
+                          task.status === TaskStatus.BLOCKED);
+
+                      const meta = task.isGate
+                        ? isDone
+                          ? { label: "ผ่าน QC แล้ว", cls: "green" }
+                          : isWaitingQc
+                          ? { label: "รอผลตรวจ QC", cls: "blue" }
+                          : isQcFailed
+                          ? { label: "ไม่ผ่าน / รอตรวจซ้ำ", cls: "rose" }
+                          : task.readyToAct
+                          ? { label: "ต้องส่งตรวจ QC", cls: "orange" }
+                          : { label: "รอดำเนินการ", cls: "gray" }
+                        : taskStatusMeta(task.status);
 
                       return (
                         <div
@@ -150,8 +163,12 @@ export default async function SiteWorkPage({ searchParams }: SiteWorkPageProps) 
                           className={`p-3 rounded-xl border text-xs ${
                             isDone
                               ? "bg-[#F0FAF4] border-[#C8E8D9]"
-                              : task.status === TaskStatus.IN_PROGRESS
+                              : isWaitingQc || task.status === TaskStatus.IN_PROGRESS
                               ? "bg-[#F0F6FF] border-[#C6DDFB]"
+                              : isQcFailed
+                              ? "bg-[#FFF5F6] border-[#FAD3D8]"
+                              : task.isGate && task.readyToAct
+                              ? "bg-[#FFF9EC] border-[#F4DCB9]"
                               : "bg-[#F7F9FC] border-[#E0E6EE]"
                           }`}
                         >
@@ -160,14 +177,20 @@ export default async function SiteWorkPage({ searchParams }: SiteWorkPageProps) 
                               <div className="font-bold text-[#0D2B62]">
                                 {task.code} · {task.name}
                               </div>
-                              <div className="text-[11px] text-[#64799B] mt-0.5">
-                                {task.plannedRange}
-                                {task.isGate ? " · จุดอนุมัติ (Gate)" : ""}
+                              <div className="text-[11px] text-[#64799B] mt-0.5 flex flex-wrap items-center gap-1.5">
+                                <span>{task.plannedRange}</span>
+                                {task.isGate && (
+                                  <span className="inline-block px-1.5 py-0.2 rounded bg-[#FFF0DF] text-[#9A4A06] font-bold text-[10px]">
+                                    จุดอนุมัติ QC
+                                  </span>
+                                )}
                               </div>
                             </div>
                             <span className={`m-pill ${meta.cls}`}>
                               {isDone ? (
                                 <CheckCircle2 className="w-3 h-3" />
+                              ) : task.isGate ? (
+                                <ShieldCheck className="w-3 h-3" />
                               ) : (
                                 <Clock className="w-3 h-3" />
                               )}
@@ -176,17 +199,48 @@ export default async function SiteWorkPage({ searchParams }: SiteWorkPageProps) 
                           </div>
                           {!isDone && task.readyToAct && (
                             <div className="mt-2">
-                              <Link
-                                href={`/m/site/daily-log?projectId=${encodeURIComponent(
-                                  current.id
-                                )}&packageId=${encodeURIComponent(pkg.id)}&taskId=${encodeURIComponent(
-                                  task.id
-                                )}`}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0964DE]"
-                              >
-                                <ClipboardEdit className="w-3.5 h-3.5" />
-                                <span>บันทึกผลงานขั้นตอนนี้</span>
-                              </Link>
+                              {task.isGate ? (
+                                isWaitingQc && task.activeInspection ? (
+                                  <Link
+                                    href={`/m/site/qc/${encodeURIComponent(task.activeInspection.id)}`}
+                                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0964DE]"
+                                  >
+                                    <ShieldCheck className="w-3.5 h-3.5" />
+                                    <span>
+                                      ติดตามผลตรวจ QC ({task.activeInspection.inspectionNo})
+                                    </span>
+                                  </Link>
+                                ) : (
+                                  <Link
+                                    href={`/m/site/qc/new?projectId=${encodeURIComponent(
+                                      current.id
+                                    )}&packageId=${encodeURIComponent(pkg.id)}&taskId=${encodeURIComponent(
+                                      task.id
+                                    )}`}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#087E68] text-white text-[11px] font-bold"
+                                  >
+                                    <ShieldCheck className="w-3.5 h-3.5" />
+                                    <span>ส่งคำขอตรวจคุณภาพจุดนี้</span>
+                                  </Link>
+                                )
+                              ) : (
+                                <Link
+                                  href={`/m/site/daily-log?projectId=${encodeURIComponent(
+                                    current.id
+                                  )}&packageId=${encodeURIComponent(pkg.id)}&taskId=${encodeURIComponent(
+                                    task.id
+                                  )}`}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0964DE]"
+                                >
+                                  <ClipboardEdit className="w-3.5 h-3.5" />
+                                  <span>บันทึกผลงานขั้นตอนนี้</span>
+                                </Link>
+                              )}
+                            </div>
+                          )}
+                          {!isDone && !task.readyToAct && task.blockerTitle && (
+                            <div className="mt-1.5 text-[11px] text-[#7C90AD]">
+                              รอผ่าน {task.blockerTitle} ก่อน
                             </div>
                           )}
                         </div>

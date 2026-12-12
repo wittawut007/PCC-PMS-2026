@@ -1,4 +1,5 @@
 import React from "react";
+import { getMobileHeaderContext } from "@/lib/mobile/header-notifications";
 import { MobileAppShell, type MobileNavItem } from "./MobileAppShell";
 
 interface SiteMobileShellProps {
@@ -12,7 +13,7 @@ interface SiteMobileShellProps {
   children: React.ReactNode;
 }
 
-export function SiteMobileShell({
+export async function SiteMobileShell({
   activeTab,
   title,
   subtitle,
@@ -22,12 +23,14 @@ export function SiteMobileShell({
   hasNotificationDot = false,
   children,
 }: SiteMobileShellProps) {
-  const qs = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
+  const headerCtx = await getMobileHeaderContext("site", projectId);
+  const resolvedProjectId = projectId || headerCtx.selectedProjectId;
+  const qs = resolvedProjectId ? `?projectId=${encodeURIComponent(resolvedProjectId)}` : "";
 
   const navItems: MobileNavItem[] = [
     { label: "วันนี้", href: `/m/site${qs}`, icon: "home", active: activeTab === "today" },
     { label: "งาน", href: `/m/site/work${qs}`, icon: "briefcase", active: activeTab === "work" },
-    { label: "ตรวจงาน", href: `/m/site/qc${qs}`, icon: "shield", active: activeTab === "qc" },
+    { label: "ส่งตรวจ", href: `/m/site/qc${qs}`, icon: "shield", active: activeTab === "qc" },
     {
       label: "เอกสาร",
       href: `/m/site/documents${qs}`,
@@ -36,19 +39,20 @@ export function SiteMobileShell({
     },
   ];
 
-  const roleSubtitle = userRole === "QC_INSPECTOR" ? "เจ้าหน้าที่ QC" : "วิศวกรหน้างาน";
-
   return (
     <MobileAppShell
       module="site"
       brandTag="PCC SITE OPERATIONS"
-      greeting={`สวัสดี ${userName || roleSubtitle}`}
       title={title}
       subtitle={subtitle}
+      userName={userName}
       userRole={userRole}
       navItems={navItems}
-      notificationHref={`/m/site/qc${qs}`}
       hasNotificationDot={hasNotificationDot}
+      projects={headerCtx.projects}
+      selectedProjectId={headerCtx.selectedProjectId}
+      allowAllProjects={headerCtx.allowAllProjects}
+      notifications={headerCtx.notifications}
     >
       {children}
     </MobileAppShell>

@@ -109,7 +109,7 @@ export default async function MaterialsPage({ searchParams }: MaterialsPageProps
         for (const trip of r.trips) {
           const tripQty = Number(trip.cargoQty || 0);
           assigned += tripQty;
-          if (["DEPARTED", "ARRIVED", "DELIVERED"].includes(trip.status)) {
+          if (["IN_TRANSIT", "ARRIVED", "COMPLETED"].includes(trip.status)) {
             shipped += tripQty;
           }
           if (trip.receiving) {

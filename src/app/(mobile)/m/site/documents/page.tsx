@@ -3,7 +3,6 @@ import { ExternalLink, FileText } from "lucide-react";
 import { auth } from "@/auth";
 import { getSiteMobileData } from "@/lib/mobile/site-data";
 import { SiteMobileShell } from "@/components/mobile/SiteMobileShell";
-import { MobileProjectPicker } from "@/components/mobile/MobileProjectPicker";
 
 interface SiteDocumentsPageProps {
   searchParams: Promise<{ projectId?: string }>;
@@ -34,10 +33,6 @@ export default async function SiteDocumentsPage({ searchParams }: SiteDocumentsP
         </aside>
       ) : (
         <>
-          <section className="m-card">
-            <MobileProjectPicker projects={data.projects} selectedProjectId={current.id} />
-          </section>
-
           <aside className="m-info">
             <h2>แบบก่อสร้างและเอกสารอ้างอิงหน้างาน</h2>
             <p>ตรวจสอบเลข Revision ล่าสุดก่อนเริ่มติดตั้งหรือส่งตรวจ QC</p>

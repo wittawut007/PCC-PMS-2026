@@ -1,15 +1,14 @@
-export type MobileModule = "site" | "transport" | "owner";
+export type MobileModule = "site" | "qc" | "transport" | "owner";
 
 export const MOBILE_ONLY_ROLES = new Set([
   "SITE_ENGINEER",
-  "QC_INSPECTOR",
   "TRANSPORT",
   "OWNER",
 ]);
 
 const ROLE_HOME_ROUTES: Record<string, string> = {
   SITE_ENGINEER: "/m/site",
-  QC_INSPECTOR: "/m/site",
+  QC_INSPECTOR: "/m/qc",
   TRANSPORT: "/m/transport",
   OWNER: "/m/owner",
 };
@@ -17,6 +16,12 @@ const ROLE_HOME_ROUTES: Record<string, string> = {
 const MODULE_ACCESS_ROLES: Record<MobileModule, Set<string>> = {
   site: new Set([
     "SITE_ENGINEER",
+    "SYSTEM_ADMIN",
+    "PM",
+    "EXECUTIVE",
+    "ENGINEER",
+  ]),
+  qc: new Set([
     "QC_INSPECTOR",
     "SYSTEM_ADMIN",
     "PM",
@@ -35,10 +40,57 @@ const MODULE_ACCESS_ROLES: Record<MobileModule, Set<string>> = {
 
 const PREVIEW_ALL_ROLES = new Set(["SYSTEM_ADMIN", "PM", "EXECUTIVE"]);
 
+const QC_ALLOWED_DESKTOP_EXACT = new Set([
+  "/installation",
+  "/transport",
+  "/approvals",
+  "/projects",
+  "/reports",
+]);
+
 /** Returns the default post-login landing path for the given UserRole. */
 export function getHomeRouteForRole(role?: string | null): string {
   if (!role) return "/dashboard";
   return ROLE_HOME_ROUTES[role] || "/dashboard";
+}
+
+/** Returns the default Desktop landing path for roles allowed on Desktop. */
+export function getDesktopHomeForRole(role?: string | null): string {
+  if (role === "QC_INSPECTOR") return "/installation";
+  return "/dashboard";
+}
+
+/** Returns true if a QC Inspector is allowed to access the given Desktop pathname. */
+export function isQcDesktopRouteAllowed(pathname: string): boolean {
+  if (QC_ALLOWED_DESKTOP_EXACT.has(pathname)) return true;
+  if (
+    pathname.startsWith("/installation/inspection/") &&
+    pathname !== "/installation/inspection/new"
+  ) {
+    return true;
+  }
+  if (
+    pathname.startsWith("/installation/ncr/") ||
+    pathname.startsWith("/installation/gates/")
+  ) {
+    return true;
+  }
+  if (
+    pathname.startsWith("/transport/") ||
+    pathname.startsWith("/approvals/") ||
+    pathname.startsWith("/reports/")
+  ) {
+    return true;
+  }
+  if (
+    pathname.startsWith("/projects/") &&
+    pathname !== "/projects/new" &&
+    !pathname.startsWith("/projects/new/") &&
+    !pathname.endsWith("/edit")
+  ) {
+    return true;
+  }
+  return false;
 }
 
 /** Returns true if this role operates strictly within mobile routes. */
@@ -55,14 +107,15 @@ export function canAccessMobileModule(
   return MODULE_ACCESS_ROLES[module].has(role);
 }
 
-/** Returns true for supervisory Desktop roles allowed to preview all 3 mobile modules. */
+/** Returns true for supervisory Desktop roles allowed to preview all 4 mobile modules. */
 export function canPreviewAllMobileModules(role?: string | null): boolean {
   return Boolean(role && PREVIEW_ALL_ROLES.has(role));
 }
 
-/** Extracts the mobile module ("site" | "transport" | "owner") from a pathname, or null. */
+/** Extracts the mobile module ("site" | "qc" | "transport" | "owner") from a pathname, or null. */
 export function getMobileModuleFromPath(pathname: string): MobileModule | null {
   if (pathname === "/m/site" || pathname.startsWith("/m/site/")) return "site";
+  if (pathname === "/m/qc" || pathname.startsWith("/m/qc/")) return "qc";
   if (pathname === "/m/transport" || pathname.startsWith("/m/transport/")) return "transport";
   if (pathname === "/m/owner" || pathname.startsWith("/m/owner/")) return "owner";
   return null;
@@ -89,6 +142,13 @@ export function getRedirectForRoleAndPath(
   }
 
   const mod = getMobileModuleFromPath(pathname);
+
+  if (role === "QC_INSPECTOR") {
+    if (mod) {
+      return mod === "qc" ? null : "/m/qc";
+    }
+    return isQcDesktopRouteAllowed(pathname) ? null : "/installation";
+  }
 
   if (isMobileOnlyRole(role)) {
     if (!mod || !canAccessMobileModule(role, mod)) {

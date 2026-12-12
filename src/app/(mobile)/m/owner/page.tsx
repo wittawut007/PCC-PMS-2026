@@ -11,7 +11,6 @@ import {
 import { auth } from "@/auth";
 import { getOwnerMobileData } from "@/lib/mobile/owner-data";
 import { OwnerMobileShell } from "@/components/mobile/OwnerMobileShell";
-import { MobileProjectPicker } from "@/components/mobile/MobileProjectPicker";
 
 interface OwnerMobileHomePageProps {
   searchParams: Promise<{ projectId?: string }>;
@@ -45,20 +44,15 @@ export default async function OwnerMobileHomePage({
         </aside>
       ) : (
         <>
-          <section className="m-card accent-blue space-y-2.5">
-            <MobileProjectPicker
-              projects={data.projects}
-              selectedProjectId={current.id}
-              label="โครงการของคุณ"
-            />
-            <div className="flex items-center justify-between text-xs pt-1 text-[#64799B]">
+          <section className="m-card accent-purple">
+            <div className="flex items-center justify-between text-xs text-[#64799B]">
               <span>เป้าหมายส่งมอบ {data.metrics.targetDateLabel}</span>
               <span>อัปเดต {data.metrics.lastPublishedLabel}</span>
             </div>
           </section>
 
-          <aside className="m-info flex items-start gap-2.5">
-            <Lock className="w-4 h-4 text-[#0964DE] shrink-0 mt-0.5" />
+          <aside className="m-info purple flex items-start gap-2.5">
+            <Lock className="w-4 h-4 text-[#7C3AED] shrink-0 mt-0.5" />
             <div>
               <h2>ข้อมูลที่เผยแพร่ให้เจ้าของโครงการ</h2>
               <p>แสดงเฉพาะผลงานที่ผ่าน QC เอกสาร และงวดชำระตามสัญญา (ไม่มีต้นทุนภายใน)</p>
@@ -67,16 +61,16 @@ export default async function OwnerMobileHomePage({
 
           {/* 2 Key KPI Cards matching O02 */}
           <div className="m-kpi-2">
-            <section className="m-card accent-blue space-y-1.5">
+            <section className="m-card accent-purple space-y-1.5">
               <div className="text-[11.5px] font-semibold text-[#64799B]">
                 ความก้าวหน้าผ่าน QC
               </div>
-              <div className="text-3xl font-extrabold text-[#0964DE] leading-tight">
+              <div className="text-3xl font-extrabold text-[#7C3AED] leading-tight">
                 {data.metrics.qcProgress}%
               </div>
               <div className="m-progress-track">
                 <span
-                  style={{ width: `${data.metrics.qcProgress}%`, background: "#0964DE" }}
+                  style={{ width: `${data.metrics.qcProgress}%`, background: "#7C3AED" }}
                 />
               </div>
             </section>
@@ -97,9 +91,9 @@ export default async function OwnerMobileHomePage({
           <div className="space-y-2.5">
             <a
               href="#package-progress"
-              className="m-card accent-blue flex items-center gap-3.5"
+              className="m-card accent-purple flex items-center gap-3.5"
             >
-              <span className="w-10 h-10 rounded-xl bg-[#ECF4FF] text-[#0964DE] grid place-items-center shrink-0">
+              <span className="w-10 h-10 rounded-xl bg-[#F3ECFF] text-[#7C3AED] grid place-items-center shrink-0">
                 <BarChart3 className="w-5 h-5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -110,7 +104,7 @@ export default async function OwnerMobileHomePage({
                   {data.packages.length} ชุดงานที่ติดตามผล
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-[#0964DE] shrink-0" />
+              <ArrowRight className="w-4 h-4 text-[#7C3AED] shrink-0" />
             </a>
 
             <Link

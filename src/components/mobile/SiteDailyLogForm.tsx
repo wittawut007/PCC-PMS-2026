@@ -3,13 +3,15 @@
 import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, ClipboardCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, Lock, MapPin, ShieldCheck } from "lucide-react";
 import type { SiteMobilePackageItem } from "@/lib/mobile/site-data";
 import { createMobileDailyLogAction } from "@/app/actions/mobile-site";
 import {
-  MobilePhotoUploader,
-  type UploadedMobilePhoto,
-} from "./MobilePhotoUploader";
+  MobileCameraCapture,
+  formatCaptureTime,
+  formatCoords,
+  type CapturedMobilePhoto,
+} from "./MobileCameraCapture";
 import { MobileReviewSheet } from "./MobileReviewSheet";
 
 interface SiteDailyLogFormProps {
@@ -19,6 +21,20 @@ interface SiteDailyLogFormProps {
   packages: SiteMobilePackageItem[];
   initialPackageId?: string;
   initialTaskId?: string;
+}
+
+function localToday() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function formatThaiDay(isoDate: string) {
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString("th-TH", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function SiteDailyLogForm({
@@ -32,99 +48,77 @@ export function SiteDailyLogForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  const defaultPkg =
+  // Context is fixed by the step the user opened — not editable here.
+  const pkg =
     packages.find((p) => p.id === initialPackageId) ??
     packages.find((p) => p.tasks.some((t) => t.id === initialTaskId)) ??
     packages[0];
+  const task =
+    pkg?.tasks.find((t) => t.id === initialTaskId) ??
+    pkg?.tasks.find((t) => t.readyToAct) ??
+    pkg?.tasks[0];
 
-  const [packageId, setPackageId] = useState(defaultPkg?.id || "");
-  const selectedPkg = packages.find((p) => p.id === packageId) ?? packages[0];
+  const [logDate] = useState(localToday);
+  const location = pkg?.zone || "โซนหลัก";
+  const activity = task ? `${task.code} · ${task.name}` : pkg?.name || "";
+  const unit = pkg?.unit || "หน่วย";
 
-  const defaultTask =
-    selectedPkg?.tasks.find((t) => t.id === initialTaskId) ??
-    selectedPkg?.tasks.find((t) => t.readyToAct) ??
-    selectedPkg?.tasks[0];
-
-  const [taskId, setTaskId] = useState(defaultTask?.id || "");
-  const [logDate, setLogDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [location, setLocation] = useState(defaultPkg?.zone || "โซนหลัก");
-  const [activity, setActivity] = useState(
-    defaultTask ? `${defaultTask.code} · ${defaultTask.name}` : ""
-  );
-  const [quantity, setQuantity] = useState("10");
-  const [unit, setUnit] = useState(defaultPkg?.unit || "แผ่น");
-  const [workers, setWorkers] = useState("6");
-  const [workHours, setWorkHours] = useState("8");
-  const [issues, setIssues] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [workers, setWorkers] = useState("");
   const [description, setDescription] = useState("");
-  const [markTaskDone, setMarkTaskDone] = useState(false);
-  const [photos, setPhotos] = useState<UploadedMobilePhoto[]>([]);
+  const [issues, setIssues] = useState("");
+  const [photos, setPhotos] = useState<CapturedMobilePhoto[]>([]);
 
   const [error, setError] = useState<string | null>(null);
   const [showReview, setShowReview] = useState(false);
   const [savedLogId, setSavedLogId] = useState<string | null>(null);
 
-  const selectedTask = selectedPkg?.tasks.find((t) => t.id === taskId);
-
-  const handlePackageChange = (nextPkgId: string) => {
-    setPackageId(nextPkgId);
-    const nextPkg = packages.find((p) => p.id === nextPkgId);
-    if (nextPkg) {
-      setLocation(nextPkg.zone || "โซนหลัก");
-      setUnit(nextPkg.unit || "หน่วย");
-      const firstReady = nextPkg.tasks.find((t) => t.readyToAct) ?? nextPkg.tasks[0];
-      setTaskId(firstReady?.id || "");
-      if (firstReady) setActivity(`${firstReady.code} · ${firstReady.name}`);
-    }
-  };
-
-  const handleTaskChange = (nextTaskId: string) => {
-    setTaskId(nextTaskId);
-    const t = selectedPkg?.tasks.find((item) => item.id === nextTaskId);
-    if (t) setActivity(`${t.code} · ${t.name}`);
-  };
-
   const handleOpenReview = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!packageId) {
-      setError("กรุณาเลือกชุดงาน");
-      return;
-    }
-    if (!activity.trim()) {
-      setError("กรุณาระบุกิจกรรมหรืองานที่ทำ");
-      return;
-    }
-    if (!location.trim()) {
-      setError("กรุณาระบุตำแหน่งหรือโซนหน้างาน");
+    if (!pkg) {
+      setError("ไม่พบชุดงานสำหรับบันทึกผลงาน");
       return;
     }
     const qtyNum = Number(quantity);
-    if (!Number.isFinite(qtyNum) || qtyNum < 0) {
-      setError("กรุณาระบุปริมาณผลงานที่ถูกต้อง");
+    if (quantity.trim() === "" || !Number.isFinite(qtyNum) || qtyNum < 0) {
+      setError("กรุณาระบุปริมาณงานที่ถูกต้อง");
+      return;
+    }
+    const workersNum = Number(workers);
+    if (workers.trim() === "" || !Number.isInteger(workersNum) || workersNum < 1) {
+      setError("กรุณาระบุจำนวนคนงาน (อย่างน้อย 1 คน)");
+      return;
+    }
+    if (!description.trim()) {
+      setError("กรุณาระบุรายละเอียดงาน");
+      return;
+    }
+    if (photos.length === 0) {
+      setError("กรุณาถ่ายภาพหน้างานอย่างน้อย 1 ภาพ");
       return;
     }
     setShowReview(true);
   };
 
   const handleConfirm = () => {
+    if (!pkg) return;
     setError(null);
     startTransition(async () => {
       try {
         const res = await createMobileDailyLogAction({
           projectId,
-          packageId,
-          taskId: taskId || undefined,
+          packageId: pkg.id,
+          taskId: task?.id,
           logDate,
           location,
           activity,
-          quantity: Number(quantity) || 0,
+          quantity: Number(quantity),
           unit,
-          workers: Number(workers) || 1,
-          workHours: Number(workHours) || 8,
+          workers: Number(workers),
+          workHours: 8,
           issues,
           description,
-          markTaskDone,
           photoIds: photos.map((p) => p.id),
           photoUrls: photos.map((p) => p.url),
         });
@@ -146,18 +140,19 @@ export function SiteDailyLogForm({
             <span>บันทึกผลงานประจำวันสำเร็จ</span>
           </div>
           <p>
-            ระบบบันทึกผลงาน {quantity} {unit} และภาพถ่าย {photos.length} ภาพเข้าสู่โครงการ{" "}
-            {projectCode} แล้ว (สถานะรอตรวจ QC)
+            ระบบบันทึกผลงาน {quantity} {unit} และภาพถ่าย {photos.length} ภาพ (พร้อมวันเวลาและพิกัด)
+            เข้าสู่โครงการ {projectCode} แล้ว
           </p>
         </aside>
-
         <div className="space-y-2">
-          <Link
-            href={`/m/site/qc/new?projectId=${encodeURIComponent(projectId)}&packageId=${encodeURIComponent(packageId)}`}
-            className="m-button"
-          >
-            ส่งคำขอตรวจ QC ต่อ
-          </Link>
+          {pkg && (
+            <Link
+              href={`/m/site/qc/new?projectId=${encodeURIComponent(projectId)}&packageId=${encodeURIComponent(pkg.id)}`}
+              className="m-button"
+            >
+              ส่งคำขอตรวจ QC ต่อ
+            </Link>
+          )}
           <Link
             href={`/m/site?projectId=${encodeURIComponent(projectId)}`}
             className="m-button secondary"
@@ -169,147 +164,152 @@ export function SiteDailyLogForm({
     );
   }
 
-  return (
-    <form onSubmit={handleOpenReview} className="space-y-4">
-      <section className="m-card accent-blue space-y-3">
-        <div className="text-xs font-bold text-[#0964DE]">
-          {projectCode} · {projectName}
-        </div>
+  const contextRows = [
+    { label: "ชุดงาน", value: pkg ? `${pkg.code} · ${pkg.name}` : "—" },
+    { label: "ขั้นตอน", value: activity || "—" },
+    { label: "วันที่", value: formatThaiDay(logDate) },
+    { label: "โซน", value: location },
+  ];
 
-        <label className="m-field">
-          <span className="m-field-label">ชุดงาน (Work Package) *</span>
-          <select
-            className="m-select"
-            value={packageId}
-            onChange={(e) => handlePackageChange(e.target.value)}
-            required
-          >
-            {packages.map((pkg) => (
-              <option key={pkg.id} value={pkg.id}>
-                {pkg.code} · {pkg.name} ({pkg.zone})
-              </option>
-            ))}
-          </select>
-        </label>
+  if (pkg && task && task.isGate) {
+    const isWaitingQc = task.activeInspection?.status === "PENDING";
+    return (
+      <div className="space-y-3">
+        <section className="rounded-2xl bg-[#FFF4E6] border border-[#F4DCB9] p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-[#9A4A06]">
+              {projectCode} · {projectName}
+            </span>
+            <span className="m-pill orange">จุดอนุมัติ QC</span>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck className="w-5 h-5 text-[#B45309] shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <h2 className="text-[14px] font-extrabold text-[#0D2B62]">
+                ขั้นตอนนี้เป็นจุดอนุมัติโดย QC — ไม่อนุญาตให้พนักงานหน้างานบันทึกผลงานเอง
+              </h2>
+              <p className="text-xs text-[#64799B]">
+                ต้องส่งคำขอตรวจคุณภาพประจำจุดนี้ไปยังเจ้าหน้าที่ QC และรอจนกว่า QC จะอนุมัติผ่านจึงจะดำเนินการขั้นตอนถัดไปได้
+              </p>
+            </div>
+          </div>
 
-        {selectedPkg && selectedPkg.tasks.length > 0 && (
-          <label className="m-field">
-            <span className="m-field-label">ขั้นตอนในแผนงาน</span>
-            <select
-              className="m-select"
-              value={taskId}
-              onChange={(e) => handleTaskChange(e.target.value)}
+          <dl className="space-y-1.5 text-xs pt-2 border-t border-[#F4DCB9]">
+            <div className="flex gap-3">
+              <dt className="w-16 shrink-0 text-[#64799B]">ชุดงาน</dt>
+              <dd className="font-bold text-[#0D2B62] min-w-0 break-words">
+                {pkg.code} · {pkg.name}
+              </dd>
+            </div>
+            <div className="flex gap-3">
+              <dt className="w-16 shrink-0 text-[#64799B]">จุดอนุมัติ</dt>
+              <dd className="font-bold text-[#0D2B62] min-w-0 break-words">{activity}</dd>
+            </div>
+            <div className="flex gap-3">
+              <dt className="w-16 shrink-0 text-[#64799B]">โซน</dt>
+              <dd className="font-bold text-[#0D2B62] min-w-0 break-words">{location}</dd>
+            </div>
+          </dl>
+        </section>
+
+        {isWaitingQc && task.activeInspection ? (
+          <>
+            <aside className="m-info">
+              <h2>
+                ส่งคำขอตรวจแล้ว ({task.activeInspection.inspectionNo})
+              </h2>
+              <p>กำลังรอเจ้าหน้าที่ QC ตรวจสอบและลงผล เมื่อผ่านแล้วจะปลดล็อกขั้นตอนถัดไปให้อัตโนมัติ</p>
+            </aside>
+            <Link
+              href={`/m/site/qc/${encodeURIComponent(task.activeInspection.id)}`}
+              className="m-button"
             >
-              <option value="">ระบุกิจกรรมทั่วไป</option>
-              {selectedPkg.tasks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.code} · {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              <ShieldCheck className="w-4 h-4" />
+              <span>ติดตามผลตรวจ QC</span>
+            </Link>
+          </>
+        ) : (
+          <Link
+            href={`/m/site/qc/new?projectId=${encodeURIComponent(
+              projectId
+            )}&packageId=${encodeURIComponent(pkg.id)}&taskId=${encodeURIComponent(task.id)}`}
+            className="m-button"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>ส่งคำขอตรวจคุณภาพประจำจุดนี้</span>
+          </Link>
         )}
+      </div>
+    );
+  }
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="m-field">
-            <span className="m-field-label">วันที่ปฏิบัติงาน *</span>
-            <input
-              type="date"
-              className="m-input"
-              value={logDate}
-              onChange={(e) => setLogDate(e.target.value)}
-              required
-            />
-          </label>
-
-          <label className="m-field">
-            <span className="m-field-label">โซน / ตำแหน่ง *</span>
-            <input
-              type="text"
-              className="m-input"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="เช่น ช่วงเสา F01–F05"
-              required
-            />
-          </label>
+  return (
+    <form onSubmit={handleOpenReview} className="space-y-3">
+      {/* Fixed context — tells the user which step they are reporting on */}
+      <section className="rounded-2xl bg-[#EEF5FF] border border-[#D3E5FC] p-3.5">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="text-[11px] font-bold text-[#0964DE]">
+            {projectCode} · {projectName}
+          </span>
+          <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#64799B]">
+            <Lock className="w-3 h-3" /> กำหนดโดยระบบ
+          </span>
         </div>
+        <dl className="space-y-1.5 text-xs">
+          {contextRows.map((row) => (
+            <div key={row.label} className="flex gap-3">
+              <dt className="w-14 shrink-0 text-[#64799B]">{row.label}</dt>
+              <dd className="font-bold text-[#0D2B62] min-w-0 break-words">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
-        <label className="m-field">
-          <span className="m-field-label">กิจกรรม / รายละเอียดงาน *</span>
-          <input
-            type="text"
-            className="m-input"
-            value={activity}
-            onChange={(e) => setActivity(e.target.value)}
-            placeholder="เช่น ติดตั้งแผ่นรั้วสำเร็จรูป"
-            required
-          />
-        </label>
-
+      <section className="m-card accent-blue space-y-3">
         <div className="grid grid-cols-2 gap-2.5">
           <label className="m-field">
-            <span className="m-field-label">ปริมาณผลงาน *</span>
+            <span className="m-field-label">ปริมาณงาน ({unit}) *</span>
             <input
               type="number"
+              inputMode="decimal"
               min="0"
               step="0.01"
               className="m-input"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
+              placeholder="0"
               required
             />
           </label>
-
           <label className="m-field">
-            <span className="m-field-label">หน่วย *</span>
-            <input
-              type="text"
-              className="m-input"
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              required
-            />
-          </label>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <label className="m-field">
-            <span className="m-field-label">จำนวนช่าง (คน)</span>
+            <span className="m-field-label">จำนวนคนงาน (คน) *</span>
             <input
               type="number"
+              inputMode="numeric"
               min="1"
+              step="1"
               className="m-input"
               value={workers}
               onChange={(e) => setWorkers(e.target.value)}
-            />
-          </label>
-
-          <label className="m-field">
-            <span className="m-field-label">ชั่วโมงทำงาน</span>
-            <input
-              type="number"
-              min="0.5"
-              step="0.5"
-              className="m-input"
-              value={workHours}
-              onChange={(e) => setWorkHours(e.target.value)}
+              placeholder="0"
+              required
             />
           </label>
         </div>
 
         <label className="m-field">
-          <span className="m-field-label">รายละเอียดเพิ่มเติม</span>
+          <span className="m-field-label">รายละเอียด *</span>
           <textarea
             className="m-textarea"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="ระบุความคืบหน้า สภาพงาน หรือหมายเหตุหน้างาน"
+            placeholder="ระบุความคืบหน้าและสภาพงานวันนี้"
+            required
           />
         </label>
 
         <label className="m-field">
-          <span className="m-field-label">ปัญหา / อุปสรรค (ถ้ามี)</span>
+          <span className="m-field-label">ปัญหาที่พบ (ถ้ามี)</span>
           <input
             type="text"
             className="m-input"
@@ -318,36 +318,19 @@ export function SiteDailyLogForm({
             placeholder="เช่น ฝนตกช่วงบ่าย รอวัสดุเพิ่มเติม"
           />
         </label>
-
-        {selectedTask && (
-          <label className="m-check-row">
-            <input
-              type="checkbox"
-              checked={markTaskDone}
-              onChange={(e) => setMarkTaskDone(e.target.checked)}
-            />
-            <div>
-              <div className="font-bold">ยืนยันว่าขั้นตอน {selectedTask.code} เสร็จสิ้นแล้ว</div>
-              <div className="text-[11px] text-[#64799B]">
-                ระบบจะเปลี่ยนสถานะขั้นตอนเป็นเสร็จสิ้นและพร้อมส่งต่อ QC
-              </div>
-            </div>
-          </label>
-        )}
       </section>
 
       <section className="m-card">
-        <MobilePhotoUploader
+        <MobileCameraCapture
           projectId={projectId}
           category="installation"
-          reference={selectedTask?.code || selectedPkg?.code}
+          reference={task?.code || pkg?.code}
           photos={photos}
           onChange={setPhotos}
-          helperText="ถ่ายภาพหน้างานหรือเลือกภาพจากอัลบั้มเพื่อแนบกับรายงาน"
         />
       </section>
 
-      {error && (
+      {error && !showReview && (
         <div className="m-info red flex items-start gap-2 text-xs" role="alert">
           <AlertTriangle className="w-4 h-4 text-[#B72839] shrink-0 mt-0.5" />
           <span>{error}</span>
@@ -356,29 +339,54 @@ export function SiteDailyLogForm({
 
       <button type="submit" className="m-button">
         <ClipboardCheck className="w-4 h-4" />
-        <span>ตรวจทานก่อนบันทึกผลงาน</span>
+        <span>ตรวจทานการบันทึกข้อมูล</span>
       </button>
 
       <MobileReviewSheet
         open={showReview}
         title="ยืนยันบันทึกผลงานประจำวัน"
-        subtitle={`${projectCode} · ${selectedPkg?.name || ""}`}
+        subtitle={`${projectCode} · ${projectName}`}
         rows={[
-          { label: "วันที่", value: logDate },
-          { label: "ตำแหน่ง", value: location },
-          { label: "กิจกรรม", value: activity },
-          { label: "ปริมาณผลงาน", value: `${quantity} ${unit}` },
-          { label: "ทีมช่าง", value: `${workers} คน · ${workHours} ชม.` },
-          ...(selectedTask
-            ? [{ label: "สถานะขั้นตอน", value: markTaskDone ? "เสร็จสิ้น (รอ QC)" : "กำลังดำเนินการ" }]
-            : []),
+          ...contextRows,
+          { label: "ปริมาณงาน", value: `${quantity} ${unit}` },
+          { label: "จำนวนคนงาน", value: `${workers} คน` },
+          { label: "รายละเอียด", value: description },
+          { label: "ปัญหาที่พบ", value: issues || "ไม่มี" },
         ]}
-        photos={photos}
         busy={isPending}
         error={error}
+        confirmLabel="ยืนยันบันทึกข้อมูล"
         onConfirm={handleConfirm}
         onClose={() => setShowReview(false)}
-      />
+      >
+        <div className="space-y-1.5">
+          <div className="text-xs font-bold text-[#0D2B62]">
+            ภาพถ่ายหน้างาน ({photos.length} ภาพ)
+          </div>
+          {photos.map((p) => (
+            <div
+              key={p.id}
+              className="flex gap-2.5 p-2 rounded-xl border border-[#E3ECF7] bg-[#F8FAFD]"
+            >
+              <img
+                src={p.url}
+                alt={p.filename}
+                className="w-14 h-14 rounded-lg object-cover bg-[#EDF4FF] shrink-0"
+              />
+              <div className="min-w-0 text-[11px] text-[#425C80] space-y-0.5">
+                <div className="flex items-center gap-1">
+                  <Clock className="w-3 h-3 shrink-0" />
+                  {formatCaptureTime(p.capturedAt)}
+                </div>
+                <div className="flex items-center gap-1">
+                  <MapPin className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{formatCoords(p)}</span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </MobileReviewSheet>
     </form>
   );
 }

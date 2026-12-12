@@ -165,6 +165,7 @@ model Task {
   createdAt    DateTime    @default(now()) @map("created_at")
   updatedAt    DateTime    @updatedAt @map("updated_at")
   dailyLogs    DailyLog[]
+  qcInspections QcInspection[]
   workPackage  WorkPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
   project      Project     @relation(fields: [projectId], references: [id])
 
@@ -252,6 +253,7 @@ model QcInspection {
   inspectionNo String       @unique @map("inspection_no")
   projectId    String       @map("project_id")
   packageId    String?      @map("package_id")
+  taskId       String?      @map("task_id")
   scope        String?
   drawingRef   String?      @map("drawing_ref")
   status       String       @default("RE_INSPECT")
@@ -266,7 +268,9 @@ model QcInspection {
 
   project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
   workPackage  WorkPackage? @relation(fields: [packageId], references: [id])
+  task         Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
 
+  @@index([taskId])
   @@map("qc_inspections")
 }
 
@@ -310,6 +314,12 @@ model EvidenceFile {
   storagePath String          @map("storage_path")
   mimeType    String          @map("mime_type")
   sizeBytes   Int             @map("size_bytes")
+  capturedAt  DateTime?       @map("captured_at")
+  latitude    Float?
+  longitude   Float?
+  gpsAccuracy Float?          @map("gps_accuracy")
+  captureSource String?       @map("capture_source")
+  originalSizeBytes Int?      @map("original_size_bytes")
   createdAt   DateTime        @default(now()) @map("created_at")
   createdBy   User            @relation(fields: [createdById], references: [id])
   dailyLog    DailyLog?       @relation(fields: [dailyLogId], references: [id])

@@ -5,11 +5,18 @@ import { auth } from "@/auth";
 import { getTransportMobileData } from "@/lib/mobile/transport-data";
 import { TransportMobileShell } from "@/components/mobile/TransportMobileShell";
 
-export default async function TransportDocumentsPage() {
+interface TransportDocumentsPageProps {
+  searchParams: Promise<{ projectId?: string }>;
+}
+
+export default async function TransportDocumentsPage({
+  searchParams,
+}: TransportDocumentsPageProps) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const data = await getTransportMobileData(session.user.id, session.user.role);
+  const { projectId } = await searchParams;
+  const data = await getTransportMobileData(session.user.id, session.user.role, projectId);
   const firstActiveTripId = data.activeTrips[0]?.id ?? data.allTrips[0]?.id ?? null;
 
   return (
@@ -19,6 +26,7 @@ export default async function TransportDocumentsPage() {
       subtitle="ใบกำกับสินค้าและเอกสารประกอบการจัดส่ง"
       userName={session.user.name}
       userRole={session.user.role}
+      projectId={projectId}
       activeTripId={firstActiveTripId}
     >
       <aside className="m-info flex items-start gap-2.5">

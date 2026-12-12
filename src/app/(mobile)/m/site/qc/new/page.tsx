@@ -7,14 +7,14 @@ import { SiteMobileShell } from "@/components/mobile/SiteMobileShell";
 import { SiteQcRequestForm } from "@/components/mobile/SiteQcRequestForm";
 
 interface SiteQcNewPageProps {
-  searchParams: Promise<{ projectId?: string; packageId?: string }>;
+  searchParams: Promise<{ projectId?: string; packageId?: string; taskId?: string }>;
 }
 
 export default async function SiteQcNewPage({ searchParams }: SiteQcNewPageProps) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const { projectId, packageId } = await searchParams;
+  const { projectId, packageId, taskId } = await searchParams;
   const data = await getSiteMobileData(session.user.id, session.user.role, projectId);
   const current = data.currentProject;
   const qs = current ? `?projectId=${encodeURIComponent(current.id)}` : "";
@@ -40,6 +40,7 @@ export default async function SiteQcNewPage({ searchParams }: SiteQcNewPageProps
           projectName={current.name}
           packages={data.packages}
           initialPackageId={packageId}
+          initialTaskId={taskId}
         />
       )}
 

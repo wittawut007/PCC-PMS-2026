@@ -23,6 +23,7 @@ import { processApprovalTaskAction } from "@/app/actions/phase4";
 
 interface ApprovalTaskItem {
   id: string;
+  projectId: string;
   requestCode: string;
   title: string;
   category: string;
@@ -51,12 +52,14 @@ interface ApprovalTasksViewProps {
     history: number;
   };
   currentTab: string;
+  projectId?: string;
 }
 
 export function ApprovalTasksView({
   tasks,
   counts,
   currentTab,
+  projectId,
 }: ApprovalTasksViewProps) {
   const router = useRouter();
 
@@ -65,6 +68,13 @@ export function ApprovalTasksView({
   const [isProcessing, setIsProcessing] = useState(false);
 
   const selectedTask = tasks.find((t) => t.id === selectedTaskId) || tasks[0];
+
+  const switchTab = (tab: string) => {
+    const params = new URLSearchParams();
+    params.set("tab", tab);
+    if (projectId) params.set("projectId", projectId);
+    router.push(`/approvals?${params.toString()}`);
+  };
 
   const filteredTasks = tasks.filter(
     (t) =>
@@ -132,32 +142,27 @@ export function ApprovalTasksView({
             />
           </div>
 
-          {/* 4 Tabs matching SVG 32 */}
+          {/* 4 Tabs */}
           <div className="flex items-center gap-1 text-xs font-semibold w-full sm:w-auto overflow-x-auto">
-            <button
-              className={`px-3 py-1.5 rounded-lg border transition ${
-                currentTab === "WAITING_ME"
-                  ? "bg-[#075DD8] text-white border-[#075DD8] shadow-sm"
-                  : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
-              }`}
-            >
-              รอฉัน {counts.waitingMe}
-            </button>
-            <button
-              className="px-3 py-1.5 rounded-lg border bg-white text-gray-600 border-gray-200 hover:bg-gray-50 transition"
-            >
-              ส่งโดยฉัน {counts.sentByMe}
-            </button>
-            <button
-              className="px-3 py-1.5 rounded-lg border bg-white text-gray-600 border-gray-200 hover:bg-gray-50 transition"
-            >
-              ส่งกลับแก้ไข {counts.returned}
-            </button>
-            <button
-              className="px-3 py-1.5 rounded-lg border bg-white text-gray-600 border-gray-200 hover:bg-gray-50 transition"
-            >
-              ประวัติ {counts.history}
-            </button>
+            {[
+              { id: "WAITING_ME", label: `รอฉัน ${counts.waitingMe}` },
+              { id: "SENT_BY_ME", label: `ส่งโดยฉัน ${counts.sentByMe}` },
+              { id: "RETURNED", label: `ส่งกลับแก้ไข ${counts.returned}` },
+              { id: "HISTORY", label: `ประวัติ ${counts.history}` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => switchTab(tab.id)}
+                className={`px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+                  currentTab === tab.id
+                    ? "bg-[#075DD8] text-white border-[#075DD8] shadow-sm"
+                    : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
       </div>
@@ -293,17 +298,19 @@ export function ApprovalTasksView({
                 </p>
               </div>
 
-              {/* Action Buttons matching SVG 32 */}
+              {/* Action Buttons */}
               <div className="space-y-2 pt-3 border-t border-gray-100">
                 <Link
                   href={
                     selectedTask.category === "QC"
-                      ? "/installation/inspection/IR-260023"
+                      ? `/installation/inspection/${encodeURIComponent(selectedTask.requestCode)}`
                       : selectedTask.category === "GATE"
-                      ? "/installation/gates/pt"
+                      ? `/installation?projectId=${encodeURIComponent(selectedTask.projectId)}`
                       : selectedTask.category === "MATERIAL"
-                      ? "/materials"
-                      : "/costs"
+                      ? `/materials?projectId=${encodeURIComponent(selectedTask.projectId)}`
+                      : selectedTask.category === "BUDGET"
+                      ? `/costs?projectId=${encodeURIComponent(selectedTask.projectId)}`
+                      : `/reports?projectId=${encodeURIComponent(selectedTask.projectId)}`
                   }
                   className="w-full py-2 text-xs font-semibold text-[#075DD8] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition flex items-center justify-center gap-1.5"
                 >
@@ -311,25 +318,27 @@ export function ApprovalTasksView({
                   เปิดรายละเอียดคำขอ
                 </Link>
 
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={isProcessing}
-                    onClick={() => handleAction("REJECT")}
-                    className="py-2.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition"
-                  >
-                    ส่งกลับพร้อมเหตุผล
-                  </button>
+                {selectedTask.status === "PENDING" && (
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isProcessing}
+                      onClick={() => handleAction("REJECT")}
+                      className="py-2.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition"
+                    >
+                      ส่งกลับพร้อมเหตุผล
+                    </button>
 
-                  <button
-                    type="button"
-                    disabled={isProcessing}
-                    onClick={() => handleAction("APPROVE")}
-                    className="py-2.5 text-xs font-bold text-white bg-[#075DD8] rounded-lg hover:bg-blue-700 shadow-sm transition"
-                  >
-                    อนุมัติตามอำนาจ
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      disabled={isProcessing}
+                      onClick={() => handleAction("APPROVE")}
+                      className="py-2.5 text-xs font-bold text-white bg-[#075DD8] rounded-lg hover:bg-blue-700 shadow-sm transition"
+                    >
+                      อนุมัติตามอำนาจ
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : (

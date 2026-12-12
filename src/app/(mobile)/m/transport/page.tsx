@@ -6,11 +6,18 @@ import { getTransportMobileData } from "@/lib/mobile/transport-data";
 import { TransportMobileShell } from "@/components/mobile/TransportMobileShell";
 import { googleRouteUrl, routeForTrip } from "@/lib/maps/route-utils";
 
-export default async function TransportMobileHomePage() {
+interface TransportMobileHomePageProps {
+  searchParams: Promise<{ projectId?: string }>;
+}
+
+export default async function TransportMobileHomePage({
+  searchParams,
+}: TransportMobileHomePageProps) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const data = await getTransportMobileData(session.user.id, session.user.role);
+  const { projectId } = await searchParams;
+  const data = await getTransportMobileData(session.user.id, session.user.role, projectId);
   const firstActiveTripId = data.activeTrips[0]?.id ?? data.allTrips[0]?.id ?? null;
 
   return (
@@ -20,6 +27,7 @@ export default async function TransportMobileHomePage() {
       subtitle={`${session.user.name || "พนักงานขนส่ง"} · ทุกโครงการที่ได้รับมอบหมาย`}
       userName={session.user.name}
       userRole={session.user.role}
+      projectId={projectId}
       activeTripId={firstActiveTripId}
     >
       <p className="text-xs text-[#64799B]">
@@ -28,9 +36,9 @@ export default async function TransportMobileHomePage() {
 
       {/* 2 Summary Cards matching website-demo */}
       <div className="m-kpi-2">
-        <div className="m-card accent-blue">
+        <div className="m-card accent-orange">
           <div className="text-xs font-semibold text-[#64799B]">กำลังดำเนินการ</div>
-          <div className="text-2xl font-extrabold text-[#0964DE] mt-1">
+          <div className="text-2xl font-extrabold text-[#C2510A] mt-1">
             {data.activeTrips.length} เที่ยว
           </div>
         </div>
@@ -57,7 +65,7 @@ export default async function TransportMobileHomePage() {
               {data.activeTrips.map((trip) => (
                 <article
                   key={trip.id}
-                  className="m-card accent-blue space-y-2.5 hover:border-[#70A5F9] transition-colors"
+                  className="m-card accent-orange space-y-2.5 hover:border-[#FDBA74] transition-colors"
                 >
                   <Link
                     href={`/m/transport/${encodeURIComponent(trip.id)}`}
@@ -65,7 +73,7 @@ export default async function TransportMobileHomePage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <Truck className="w-4 h-4 text-[#0964DE] shrink-0" />
+                        <Truck className="w-4 h-4 text-[#EA580C] shrink-0" />
                         <span className="text-[15px] font-extrabold text-[#0D2B62]">
                           {trip.tripNo}
                         </span>
@@ -98,7 +106,7 @@ export default async function TransportMobileHomePage() {
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt className="text-[#64799B]">สินค้า</dt>
-                        <dd className="font-bold text-[#0964DE] text-right">
+                        <dd className="font-bold text-[#C2510A] text-right">
                           {trip.cargoDescription} · {trip.cargoQty.toLocaleString("th-TH")}{" "}
                           {trip.unit}
                         </dd>
@@ -109,7 +117,7 @@ export default async function TransportMobileHomePage() {
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#EDF2F8] text-xs font-bold">
                     <Link
                       href={`/m/transport/${encodeURIComponent(trip.id)}`}
-                      className="inline-flex items-center gap-1 text-[#0964DE]"
+                      className="inline-flex items-center gap-1 text-[#C2510A]"
                     >
                       <span>เปิดรายละเอียด ({trip.completedStepCount}/5)</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -118,7 +126,7 @@ export default async function TransportMobileHomePage() {
                       href={googleRouteUrl(routeForTrip(trip.gpsRoute))}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EDF4FF] text-[#075DD8] border border-[#C7DCFF]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF3E4] text-[#C2510A] border border-[#FED7AA]"
                     >
                       <Navigation className="w-3 h-3" />
                       <span>นำทาง</span>

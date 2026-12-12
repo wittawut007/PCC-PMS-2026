@@ -5,11 +5,18 @@ import { auth } from "@/auth";
 import { getTransportMobileData } from "@/lib/mobile/transport-data";
 import { TransportMobileShell } from "@/components/mobile/TransportMobileShell";
 
-export default async function TransportHistoryPage() {
+interface TransportHistoryPageProps {
+  searchParams: Promise<{ projectId?: string }>;
+}
+
+export default async function TransportHistoryPage({
+  searchParams,
+}: TransportHistoryPageProps) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const data = await getTransportMobileData(session.user.id, session.user.role);
+  const { projectId } = await searchParams;
+  const data = await getTransportMobileData(session.user.id, session.user.role, projectId);
   const firstActiveTripId = data.activeTrips[0]?.id ?? data.allTrips[0]?.id ?? null;
 
   return (
@@ -19,6 +26,7 @@ export default async function TransportHistoryPage() {
       subtitle={`${session.user.name || "พนักงานขนส่ง"} · บันทึกเหตุการณ์เรียงตามเวลา`}
       userName={session.user.name}
       userRole={session.user.role}
+      projectId={projectId}
       activeTripId={firstActiveTripId}
     >
       <aside className="m-info">

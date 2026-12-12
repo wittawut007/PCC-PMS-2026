@@ -286,9 +286,18 @@ function serializeTrip(t: {
  */
 export async function getTransportMobileData(
   _userId: string,
-  _userRole: string
+  _userRole: string,
+  requestedProjectId?: string
 ): Promise<TransportMobileData> {
   const rawTrips = await prisma.transportTrip.findMany({
+    where: requestedProjectId
+      ? {
+          OR: [
+            { projectId: requestedProjectId },
+            { project: { code: requestedProjectId } },
+          ],
+        }
+      : undefined,
     select: {
       id: true,
       tripNo: true,

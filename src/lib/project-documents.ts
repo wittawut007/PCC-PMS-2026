@@ -92,8 +92,13 @@ export async function getProjectDocuments(projectId: string, viewerId?: string) 
     const parent: ProjectDocument = { id: `evidence-${f.id}`, projectId, category: f.title !== null ? f.category : f.record ? workflowCategory[f.record.kind] || "general" : f.dailyLogId ? "installation" : "general", folder: f.title !== null ? f.folder : "ไฟล์แนบโครงการ", title: f.title || f.filename, reference: f.reference || f.filename, revision: f.revision, date: iso(f.title !== null ? f.updatedAt : f.createdAt), by: f.createdBy.name, status: f.record?.status || "RECORDED", kind: "file", filename: f.filename, href: null, size: f.sizeBytes, manage: null, description: f.description, fields: [] };
     attachments.unshift({ parent, source: f.storagePath, name: f.filename, size: f.sizeBytes, id: parent.id, target: { type: "evidence", id: f.id, source: f.storagePath, version: iso(f.updatedAt) } });
   }
+  const evidenceIds = new Set(files.map((f) => f.id));
   const seen = new Set<string>();
   for (const [index, a] of attachments.entries()) {
+    const apiMatch = /^\/api\/projects\/[^/]+\/documents\/([^/?#]+)/.exec(a.source);
+    if (apiMatch && evidenceIds.has(decodeURIComponent(apiMatch[1]))) {
+      continue;
+    }
     const key = `${a.parent.id}:${a.source}`; if (seen.has(key)) continue; seen.add(key);
     const filename = a.name || a.source.split(/[?#]/)[0].split("/").pop() || "ไฟล์แนบ";
     documents.push({ ...a.parent, id: a.id || `attachment-${a.parent.id}-${index}`, kind: "file", title: a.id ? a.parent.title : filename, filename, manage: a.target, href: a.source.startsWith("managed:") ? await managedDocumentExists(a.source) ? `/api/projects/${encodeURIComponent(projectId)}/documents/${encodeURIComponent(a.target.id)}` : null : await documentFileLink(a.source), size: a.size ?? null, reference: a.parent.reference, fields: [{ label: "เอกสารอ้างอิง", value: a.parent.title }], description: a.id ? a.parent.description : null });

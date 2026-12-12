@@ -23,6 +23,7 @@ interface SiteReceivingFormProps {
   initialBadQty?: number;
   initialMissingQty?: number;
   initialDamageNotes?: string;
+  backHref?: string;
 }
 
 export function SiteReceivingForm({
@@ -36,6 +37,7 @@ export function SiteReceivingForm({
   initialBadQty,
   initialMissingQty,
   initialDamageNotes,
+  backHref,
 }: SiteReceivingFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -103,7 +105,7 @@ export function SiteReceivingForm({
           </p>
         </aside>
         <Link
-          href={`/m/site/receiving?projectId=${encodeURIComponent(projectId)}`}
+          href={backHref || `/m/site/receiving?projectId=${encodeURIComponent(projectId)}`}
           className="m-button"
         >
           กลับหน้ารายการตรวจรับวัสดุ

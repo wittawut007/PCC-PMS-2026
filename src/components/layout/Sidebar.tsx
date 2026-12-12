@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { cn, getRoleAbbr, getRoleFullTitle } from "@/lib/utils";
-import { canPreviewAllMobileModules } from "@/lib/mobile/role-routing";
+import { canPreviewAllMobileModules, getDesktopHomeForRole } from "@/lib/mobile/role-routing";
 import { useNotification, MobileNotificationPopup } from "@/components/common/MobileNotification";
 import {
   Home,
@@ -144,6 +144,19 @@ export function Sidebar({ user }: SidebarProps = {}) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { isOpen, toggleOpen, hasUnread } = useNotification();
 
+  const isQcInspector = user?.role === "QC_INSPECTOR";
+  const QC_VISIBLE_NAV = new Set([
+    "/installation",
+    "/transport",
+    "/approvals",
+    "/projects",
+    "/reports",
+  ]);
+  const visibleNavItems = isQcInspector
+    ? navItems.filter((item) => QC_VISIBLE_NAV.has(item.href))
+    : navItems;
+  const homeHref = getDesktopHomeForRole(user?.role);
+
   const handleBellClick = (e: React.MouseEvent) => {
     e.preventDefault();
     toggleOpen();
@@ -195,7 +208,7 @@ export function Sidebar({ user }: SidebarProps = {}) {
             : "px-4 flex items-center justify-between"
         )}
       >
-        <Link href="/dashboard" className="flex items-center gap-3 group overflow-hidden">
+        <Link href={homeHref} className="flex items-center gap-3 group overflow-hidden">
           <div className="w-[46px] h-[46px] flex-shrink-0 flex items-center justify-center">
             <svg
               viewBox="20 10 50 55"
@@ -251,7 +264,7 @@ export function Sidebar({ user }: SidebarProps = {}) {
 
       {/* Navigation Links — Expanded Height & Increased Spacing */}
       <nav className={cn("flex-1 space-y-1.5 overflow-y-auto", isCollapsed ? "px-2" : "px-3")}>
-        {navItems.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const isActive =
             item.href === "/dashboard"
@@ -292,12 +305,26 @@ export function Sidebar({ user }: SidebarProps = {}) {
 
       {/* Bottom Area: Mobile Preview (for PM/Admin/Exec), Settings & Account Section */}
       <div className={cn("pb-4 pt-2 bg-transparent", isCollapsed ? "px-2" : "px-3")}>
+        {isQcInspector && !isCollapsed && (
+          <div className="mb-2.5 px-2.5 py-2 rounded-xl bg-white/80 border border-[#C8EBDE]">
+            <div className="text-[10px] font-bold text-[#087E68] tracking-wider uppercase mb-1.5">
+              มุมมองมือถือ (QC Mobile)
+            </div>
+            <Link
+              href="/m/qc"
+              className="block w-full text-center py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-[#EAF8F3] text-[#087E68] hover:bg-[#D5F2E8] transition-colors"
+            >
+              เปิดหน้าจอมือถือ QC
+            </Link>
+          </div>
+        )}
+
         {canPreviewAllMobileModules(user?.role) && !isCollapsed && (
           <div className="mb-2.5 px-2.5 py-2 rounded-xl bg-white/80 border border-[#DCE7F7]">
             <div className="text-[10px] font-bold text-[#596780] tracking-wider uppercase mb-1.5">
               มุมมองมือถือ (Mobile)
             </div>
-            <div className="grid grid-cols-3 gap-1">
+            <div className="grid grid-cols-2 gap-1">
               <Link
                 href="/m/site"
                 className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#EDF4FF] text-[#075DD8] hover:bg-[#DCEBFF] transition-colors"
@@ -305,14 +332,20 @@ export function Sidebar({ user }: SidebarProps = {}) {
                 หน้างาน
               </Link>
               <Link
+                href="/m/qc"
+                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#EAF8F3] text-[#087E68] hover:bg-[#D5F2E8] transition-colors"
+              >
+                QC
+              </Link>
+              <Link
                 href="/m/transport"
-                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#EEF9F5] text-[#087E68] hover:bg-[#DCF4EB] transition-colors"
+                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#FFF4E8] text-[#C2510A] hover:bg-[#FFE6CC] transition-colors"
               >
                 ขนส่ง
               </Link>
               <Link
                 href="/m/owner"
-                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#FFF4E8] text-[#C45F00] hover:bg-[#FFE8CE] transition-colors"
+                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#F4EEFF] text-[#6D28D9] hover:bg-[#E9DDFF] transition-colors"
               >
                 เจ้าของ
               </Link>
@@ -320,31 +353,33 @@ export function Sidebar({ user }: SidebarProps = {}) {
           </div>
         )}
 
-        {/* Settings Navigation Link (Expanded height matching all menu items) */}
-        <Link
-          href="/settings"
-          title="ตั้งค่า"
-          className={cn(
-            "group flex items-center rounded-xl text-[13px] font-semibold transition-all min-h-[44px] mb-2.5",
-            isCollapsed
-              ? "justify-center py-2.5 px-2"
-              : "gap-3 px-3.5 py-2.5",
-            isSettingsActive
-              ? "bg-white text-[#075DD8] font-bold shadow-xs border border-[#075DD8]"
-              : "text-[#0D255B] hover:bg-[#EAF3FF] hover:text-[#075DD8] active:bg-[#D8E8FD] border border-transparent"
-          )}
-        >
-          <SunSettingsIcon
+        {/* Settings Navigation Link (hidden for QC Inspector) */}
+        {!isQcInspector && (
+          <Link
+            href="/settings"
+            title="ตั้งค่า"
             className={cn(
-              "w-[19px] h-[19px] flex-shrink-0 transition-colors",
+              "group flex items-center rounded-xl text-[13px] font-semibold transition-all min-h-[44px] mb-2.5",
+              isCollapsed
+                ? "justify-center py-2.5 px-2"
+                : "gap-3 px-3.5 py-2.5",
               isSettingsActive
-                ? "text-[#075DD8]"
-                : "text-[#0D255B] group-hover:text-[#075DD8]"
+                ? "bg-white text-[#075DD8] font-bold shadow-xs border border-[#075DD8]"
+                : "text-[#0D255B] hover:bg-[#EAF3FF] hover:text-[#075DD8] active:bg-[#D8E8FD] border border-transparent"
             )}
-            strokeWidth={isSettingsActive ? 2 : 1.75}
-          />
-          {!isCollapsed && <span className="truncate">ตั้งค่า</span>}
-        </Link>
+          >
+            <SunSettingsIcon
+              className={cn(
+                "w-[19px] h-[19px] flex-shrink-0 transition-colors",
+                isSettingsActive
+                  ? "text-[#075DD8]"
+                  : "text-[#0D255B] group-hover:text-[#075DD8]"
+              )}
+              strokeWidth={isSettingsActive ? 2 : 1.75}
+            />
+            {!isCollapsed && <span className="truncate">ตั้งค่า</span>}
+          </Link>
+        )}
 
         {/* Account Section */}
         {!isCollapsed ? (

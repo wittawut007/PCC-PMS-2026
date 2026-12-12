@@ -18,6 +18,7 @@ interface SiteGateActionFormProps {
   initialNotes: string;
   canRequest: boolean;
   canDecide: boolean;
+  backHref?: string;
 }
 
 export function SiteGateActionForm({
@@ -31,6 +32,7 @@ export function SiteGateActionForm({
   initialNotes,
   canRequest,
   canDecide,
+  backHref,
 }: SiteGateActionFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -59,7 +61,7 @@ export function SiteGateActionForm({
           </div>
         </aside>
         <Link
-          href={`/m/site/qc?projectId=${encodeURIComponent(projectId)}`}
+          href={backHref || `/m/site/qc?projectId=${encodeURIComponent(projectId)}`}
           className="m-button secondary"
         >
           กลับหน้าตรวจงานและ Gate

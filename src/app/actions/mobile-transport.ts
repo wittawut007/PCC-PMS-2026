@@ -157,6 +157,8 @@ export async function advanceMobileTripStepAction(input: {
   revalidatePath(`/transport/${trip.tripNo}`);
   revalidatePath("/m/site");
   revalidatePath("/m/site/receiving");
+  revalidatePath("/m/qc");
+  revalidatePath("/m/qc/receiving");
 
   return { success: true, status: nextStatus, stepKey: input.stepKey };
 }

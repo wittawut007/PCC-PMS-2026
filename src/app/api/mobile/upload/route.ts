@@ -63,6 +63,37 @@ export async function POST(request: Request) {
     const reference = String(formData.get("reference") || "").trim().slice(0, 200) || null;
     const caption = String(formData.get("caption") || "").trim().slice(0, 500) || null;
 
+    const num = (key: string) => {
+      const raw = formData.get(key);
+      if (raw === null || raw === "") return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
+    };
+    const latitude = num("latitude");
+    const longitude = num("longitude");
+    const gpsAccuracy = num("gpsAccuracy");
+    const originalSizeBytes = num("originalSizeBytes");
+    const capturedAtRaw = String(formData.get("capturedAt") || "").trim();
+    const capturedAtDate = capturedAtRaw ? new Date(capturedAtRaw) : null;
+    const capturedAt =
+      capturedAtDate && !Number.isNaN(capturedAtDate.getTime()) ? capturedAtDate : null;
+    const rawSource = String(formData.get("captureSource") || "").trim();
+    const captureSource =
+      rawSource === "camera"
+        ? "camera"
+        : rawSource === "dev_test" && process.env.NODE_ENV === "development"
+        ? "dev_test"
+        : rawSource
+        ? "upload"
+        : null;
+
+    if (latitude !== null && (latitude < -90 || latitude > 90)) {
+      throw new DocumentError("พิกัดละติจูดไม่ถูกต้อง", 400);
+    }
+    if (longitude !== null && (longitude < -180 || longitude > 180)) {
+      throw new DocumentError("พิกัดลองจิจูดไม่ถูกต้อง", 400);
+    }
+
     if (!(file instanceof File)) {
       throw new DocumentError("กรุณาเลือกไฟล์รูปภาพ", 400);
     }
@@ -95,6 +126,13 @@ export async function POST(request: Request) {
           storagePath: stored.storagePath,
           mimeType: stored.mimeType,
           sizeBytes: stored.sizeBytes,
+          capturedAt,
+          latitude,
+          longitude,
+          gpsAccuracy,
+          captureSource,
+          originalSizeBytes:
+            originalSizeBytes !== null ? Math.max(0, Math.round(originalSizeBytes)) : null,
         },
       });
       await tx.auditLog.create({
@@ -107,6 +145,10 @@ export async function POST(request: Request) {
             filename: created.filename,
             category: created.category,
             reference: created.reference,
+            capturedAt: capturedAt?.toISOString() ?? null,
+            latitude,
+            longitude,
+            captureSource,
           },
         },
       });
@@ -123,6 +165,11 @@ export async function POST(request: Request) {
         filename: row.filename,
         storagePath: row.storagePath,
         url,
+        sizeBytes: row.sizeBytes,
+        capturedAt: row.capturedAt?.toISOString() ?? null,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        gpsAccuracy: row.gpsAccuracy,
       },
       { status: 201 }
     );

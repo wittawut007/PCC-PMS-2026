@@ -4,7 +4,6 @@ import { ArrowLeft, ArrowRight, PackageCheck, Truck } from "lucide-react";
 import { auth } from "@/auth";
 import { getSiteMobileData } from "@/lib/mobile/site-data";
 import { SiteMobileShell } from "@/components/mobile/SiteMobileShell";
-import { MobileProjectPicker } from "@/components/mobile/MobileProjectPicker";
 
 interface SiteReceivingListPageProps {
   searchParams: Promise<{ projectId?: string }>;
@@ -28,12 +27,6 @@ export default async function SiteReceivingListPage({ searchParams }: SiteReceiv
       userRole={session.user.role}
       projectId={current?.id}
     >
-      {current && (
-        <section className="m-card">
-          <MobileProjectPicker projects={data.projects} selectedProjectId={current.id} />
-        </section>
-      )}
-
       <aside className="m-info">
         <h2>ตรวจรับวัสดุแยกตามเที่ยวรถขนส่ง</h2>
         <p>เลือกเที่ยวรถที่มาถึงหน้างานเพื่อตรวจนับยอดดี เสียหาย และขาดส่งพร้อมแนบภาพหลักฐาน</p>

@@ -12,6 +12,7 @@ import {
   TaskStatus,
 } from "@prisma/client";
 import { getTemplateForWorkType, defaultPlan } from "@/lib/templates";
+import { isApprovalCheckpointTask } from "@/lib/mobile/task-checkpoints";
 import {
   canManageProjects,
   type WorkPackagePlanItem,
@@ -187,9 +188,11 @@ export async function createProjectAction(input: CreateProjectInput) {
       },
     });
 
-    // 3. Create Work Packages
+    // 3. Create Work Packages, Tasks, Approval Gates, and Budget Items
     const template = getTemplateForWorkType(input.type);
     const startStr = input.start || new Date().toISOString().slice(0, 10);
+    const seenGateCodes = new Set<string>();
+    const totalProjectBudget = Number(input.budget || 0);
 
     for (let i = 0; i < input.packages.length; i++) {
       const pkg = input.packages[i];
@@ -211,18 +214,25 @@ export async function createProjectAction(input: CreateProjectInput) {
 
       const planItems =
         pkg.plan && pkg.plan.length > 0
-          ? pkg.plan.map((item) => ({
-              code: item.code,
-              title: item.title,
-              type: item.type,
-              responsible: item.responsible,
-              duration: item.duration,
-              start: item.start,
-              end: item.end,
-              predecessor: item.predecessor,
-              isGate: item.type === "Hold Point",
-              gateCode: item.type === "Hold Point" ? item.code : null,
-            }))
+          ? pkg.plan.map((item) => {
+              const checkpoint = isApprovalCheckpointTask({
+                code: item.code,
+                name: item.title,
+                type: item.type,
+              });
+              return {
+                code: item.code,
+                title: item.title,
+                type: item.type,
+                responsible: item.responsible,
+                duration: item.duration,
+                start: item.start,
+                end: item.end,
+                predecessor: item.predecessor,
+                isGate: checkpoint,
+                gateCode: checkpoint ? item.code : null,
+              };
+            })
           : defaultPlan(template, startStr);
 
       for (let idx = 0; idx < planItems.length; idx++) {
@@ -247,7 +257,97 @@ export async function createProjectAction(input: CreateProjectInput) {
             }),
           },
         });
+
+        if (item.isGate) {
+          const gateCode = item.gateCode || item.code;
+          if (gateCode && !seenGateCodes.has(gateCode)) {
+            seenGateCodes.add(gateCode);
+            const nextStep = planItems[idx + 1];
+            await tx.approvalGate.create({
+              data: {
+                projectId: project.id,
+                packageId: input.packages.length === 1 ? createdPkg.id : null,
+                gateCode,
+                title: `${gateCode} · ${item.title}`,
+                unlockedAction: nextStep
+                  ? `${nextStep.code} · ${nextStep.title}`
+                  : "ดำเนินขั้นตอนติดตั้งถัดไปหลังผ่านจุดตรวจ",
+                status: "WAITING",
+                pourZone: pkg.zone || null,
+                notes: "สร้างอัตโนมัติตามแผนงานโครงการ",
+              },
+            });
+          }
+        }
       }
+
+      if (totalProjectBudget > 0) {
+        const pkgBudgetMillion = Number(
+          ((totalProjectBudget * (Number(pkg.weight || 0) / 100)) / 1_000_000).toFixed(2)
+        );
+        await tx.budgetItem.create({
+          data: {
+            projectId: project.id,
+            packageId: createdPkg.id,
+            packageTitle: `${pkgCode} · ${pkg.name}`,
+            budgetAmount: pkgBudgetMillion,
+            actualCost: 0,
+            committedCost: 0,
+            forecastTotal: pkgBudgetMillion,
+            paidAmount: 0,
+            variance: 0,
+            notes: `งบประมาณตามสัดส่วนน้ำหนัก ${Number(pkg.weight || 0)}%`,
+          },
+        });
+      }
+    }
+
+    // 3b. Create default Handover Checklist Items
+    const defaultHandoverItems = [
+      {
+        title: "Final Inspection / ขอบเขตส่งมอบ",
+        ownerRole: "QC / วิศวกร",
+        sortOrder: 1,
+        notes: "ตรวจรับรองผลงานติดตั้งตามขอบเขตสัญญา",
+      },
+      {
+        title: "NCR และงานแก้ไข",
+        ownerRole: "วิศวกรหน้างาน",
+        sortOrder: 2,
+        notes: "ปิดรายการข้อบกพร่อง NCR ทั้งหมดก่อนส่งมอบ",
+      },
+      {
+        title: "As-built / Dossier",
+        ownerRole: "Document Control",
+        sortOrder: 3,
+        notes: "รวบรวมแบบ As-built, ผลทดสอบ และภาพหลักฐาน",
+      },
+      {
+        title: "คืนวัสดุ / อุปกรณ์ / หลักฐานรับคืน",
+        ownerRole: "ผู้ประสาน / คลังภายนอก",
+        sortOrder: 4,
+        notes: "เคลียร์ยอดวัสดุคงเหลือและคืนอุปกรณ์",
+      },
+      {
+        title: "ต้นทุนคงค้าง / บัญชี / เรียกเก็บ",
+        ownerRole: "Cost Control / บัญชี",
+        sortOrder: 5,
+        notes: "สรุปยอดต้นทุนและเตรียมปิดบัญชีงวดสุดท้าย",
+      },
+    ];
+    for (const h of defaultHandoverItems) {
+      await tx.handoverItem.create({
+        data: {
+          projectId: project.id,
+          title: h.title,
+          ownerRole: h.ownerRole,
+          status: "PENDING",
+          statusLabel: "รอดำเนินการ",
+          statusTone: "gray",
+          sortOrder: h.sortOrder,
+          notes: h.notes,
+        },
+      });
     }
 
     // 4. Create Project Members (deduplicate userId due to @@unique([projectId, userId]))
@@ -284,6 +384,15 @@ export async function createProjectAction(input: CreateProjectInput) {
 
   revalidatePath("/projects");
   revalidatePath("/dashboard");
+  revalidatePath("/planning");
+  revalidatePath("/installation");
+  revalidatePath("/costs");
+  revalidatePath("/budget");
+  revalidatePath("/handover");
+  revalidatePath("/reports");
+  revalidatePath("/owner");
+  revalidatePath("/m/site");
+  revalidatePath("/m/qc");
 
   return { success: true, projectId: newProject.id, projectCode: newProject.code };
 }
@@ -436,8 +545,18 @@ export async function updateProjectAction(
                   plannedStart: item.start ? new Date(item.start) : null,
                   plannedEnd: item.end ? new Date(item.end) : null,
                   dependsOn: item.predecessor ? [item.predecessor] : [],
-                  isGate: item.type === "Hold Point",
-                  gateCode: item.type === "Hold Point" ? item.code : null,
+                  isGate: isApprovalCheckpointTask({
+                    code: item.code,
+                    name: item.title,
+                    type: item.type,
+                  }),
+                  gateCode: isApprovalCheckpointTask({
+                    code: item.code,
+                    name: item.title,
+                    type: item.type,
+                  })
+                    ? item.code
+                    : null,
                   notes: JSON.stringify({
                     type: item.type,
                     responsible: item.responsible,
@@ -466,18 +585,25 @@ export async function updateProjectAction(
 
         const planItems =
           pkg.plan && pkg.plan.length > 0
-            ? pkg.plan.map((item) => ({
-                code: item.code,
-                title: item.title,
-                type: item.type,
-                responsible: item.responsible,
-                duration: item.duration,
-                start: item.start,
-                end: item.end,
-                predecessor: item.predecessor,
-                isGate: item.type === "Hold Point",
-                gateCode: item.type === "Hold Point" ? item.code : null,
-              }))
+            ? pkg.plan.map((item) => {
+                const checkpoint = isApprovalCheckpointTask({
+                  code: item.code,
+                  name: item.title,
+                  type: item.type,
+                });
+                return {
+                  code: item.code,
+                  title: item.title,
+                  type: item.type,
+                  responsible: item.responsible,
+                  duration: item.duration,
+                  start: item.start,
+                  end: item.end,
+                  predecessor: item.predecessor,
+                  isGate: checkpoint,
+                  gateCode: checkpoint ? item.code : null,
+                };
+              })
             : defaultPlan(template, startStr);
 
         for (let idx = 0; idx < planItems.length; idx++) {

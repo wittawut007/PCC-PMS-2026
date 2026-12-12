@@ -35,6 +35,17 @@ export default async function InstallationPage({ searchParams }: InstallationPag
 
   const selectedProjectId = projectId || "";
 
+  const canCreateSiteActions =
+    session.user.role !== "QC_INSPECTOR" && session.user.role !== "OWNER";
+
   const data = await getInstallationTimeline(selectedProjectId || undefined);
-  return <InstallationTimeline key={selectedProjectId} data={data} projectId={selectedProjectId} allProjects={allProjects} />;
+  return (
+    <InstallationTimeline
+      key={selectedProjectId}
+      data={data}
+      projectId={selectedProjectId}
+      allProjects={allProjects}
+      canCreateSiteActions={canCreateSiteActions}
+    />
+  );
 }

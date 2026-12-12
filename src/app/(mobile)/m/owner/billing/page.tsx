@@ -3,7 +3,6 @@ import { OwnerBillingList } from "@/components/mobile/OwnerBillingList";
 import { auth } from "@/auth";
 import { getOwnerMobileData } from "@/lib/mobile/owner-data";
 import { OwnerMobileShell } from "@/components/mobile/OwnerMobileShell";
-import { MobileProjectPicker } from "@/components/mobile/MobileProjectPicker";
 
 interface OwnerBillingPageProps {
   searchParams: Promise<{ projectId?: string }>;
@@ -27,16 +26,6 @@ export default async function OwnerBillingPage({ searchParams }: OwnerBillingPag
       projectId={current?.id}
       hasNotificationDot={data.publications.length > 0}
     >
-      {current && (
-        <section className="m-card">
-          <MobileProjectPicker
-            projects={data.projects}
-            selectedProjectId={current.id}
-            label="โครงการของคุณ"
-          />
-        </section>
-      )}
-
       {/* 3-column financial summary */}
       <section className="m-card space-y-2.5">
         <h2 className="text-xs font-bold text-[#0D2B62]">สรุปการชำระเงินตามสัญญา</h2>

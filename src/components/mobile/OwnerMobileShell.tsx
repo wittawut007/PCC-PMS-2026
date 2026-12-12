@@ -1,4 +1,5 @@
 import React from "react";
+import { getMobileHeaderContext } from "@/lib/mobile/header-notifications";
 import { MobileAppShell, type MobileNavItem } from "./MobileAppShell";
 
 interface OwnerMobileShellProps {
@@ -12,7 +13,7 @@ interface OwnerMobileShellProps {
   children: React.ReactNode;
 }
 
-export function OwnerMobileShell({
+export async function OwnerMobileShell({
   activeTab,
   title,
   subtitle,
@@ -22,7 +23,9 @@ export function OwnerMobileShell({
   hasNotificationDot = false,
   children,
 }: OwnerMobileShellProps) {
-  const qs = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
+  const headerCtx = await getMobileHeaderContext("owner", projectId);
+  const resolvedProjectId = projectId || headerCtx.selectedProjectId;
+  const qs = resolvedProjectId ? `?projectId=${encodeURIComponent(resolvedProjectId)}` : "";
 
   const navItems: MobileNavItem[] = [
     { label: "ภาพรวม", href: `/m/owner${qs}`, icon: "home", active: activeTab === "overview" },
@@ -50,13 +53,16 @@ export function OwnerMobileShell({
     <MobileAppShell
       module="owner"
       brandTag="OWNER PORTAL"
-      greeting={`สวัสดี ${userName || "เจ้าของโครงการ"}`}
       title={title}
       subtitle={subtitle}
+      userName={userName}
       userRole={userRole}
       navItems={navItems}
-      notificationHref={`/m/owner/updates${qs}`}
       hasNotificationDot={hasNotificationDot}
+      projects={headerCtx.projects}
+      selectedProjectId={headerCtx.selectedProjectId}
+      allowAllProjects={headerCtx.allowAllProjects}
+      notifications={headerCtx.notifications}
     >
       {children}
     </MobileAppShell>

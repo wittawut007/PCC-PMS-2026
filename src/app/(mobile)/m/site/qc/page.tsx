@@ -4,7 +4,6 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Plus, ShieldAlert, ShieldCheck
 import { auth } from "@/auth";
 import { getSiteMobileData } from "@/lib/mobile/site-data";
 import { SiteMobileShell } from "@/components/mobile/SiteMobileShell";
-import { MobileProjectPicker } from "@/components/mobile/MobileProjectPicker";
 
 interface SiteQcPageProps {
   searchParams: Promise<{ projectId?: string }>;
@@ -24,7 +23,6 @@ export default async function SiteQcPage({ searchParams }: SiteQcPageProps) {
   const { projectId } = await searchParams;
   const data = await getSiteMobileData(session.user.id, session.user.role, projectId);
   const current = data.currentProject;
-  const isQc = session.user.role === "QC_INSPECTOR";
   const canRequestQc = ["SITE_ENGINEER", "PM", "SYSTEM_ADMIN", "ENGINEER"].includes(
     session.user.role
   );
@@ -37,7 +35,7 @@ export default async function SiteQcPage({ searchParams }: SiteQcPageProps) {
   return (
     <SiteMobileShell
       activeTab="qc"
-      title="ตรวจงานและ QC"
+      title="ส่งตรวจและติดตามผล"
       subtitle={current ? `${current.code} · ${current.name}` : "ยังไม่มีโครงการ"}
       userName={session.user.name}
       userRole={session.user.role}
@@ -51,20 +49,10 @@ export default async function SiteQcPage({ searchParams }: SiteQcPageProps) {
         </aside>
       ) : (
         <>
-          <section className="m-card">
-            <MobileProjectPicker projects={data.projects} selectedProjectId={current.id} />
-          </section>
-
-          <aside className={`m-info ${isQc ? "green" : ""}`}>
-            <h2>
-              {isQc
-                ? "บทบาทเจ้าหน้าที่ QC · ตรวจรับและรับรองคุณภาพ"
-                : "บทบาทหน้างาน · ติดตามผลตรวจและรายการแก้ไข NCR"}
-            </h2>
+          <aside className="m-info">
+            <h2>บทบาทหน้างาน · ส่งตรวจและแก้ไขข้อบกพร่อง</h2>
             <p>
-              {isQc
-                ? "ตรวจสอบรายการขอตรวจคุณภาพ (IR) และพิจารณาปิดรายการแก้ไข NCR ตามหลักฐาน"
-                : "ติดตามสถานะใบตรวจ IR, รายการแก้ไข NCR และประตูอนุมัติ PT ก่อนดำเนินการขั้นถัดไป"}
+              ส่งคำขอตรวจคุณภาพ (IR), ติดตามสถานะจาก QC, แนบภาพแก้ไข NCR และส่งคำขอเปิด Gate
             </p>
           </aside>
 

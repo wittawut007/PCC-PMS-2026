@@ -51,6 +51,7 @@ export default async function TransportTripDetailPage({
       subtitle={`${trip.projectCode} · ${trip.projectName}`}
       userName={session.user.name}
       userRole={session.user.role}
+      projectId={trip.projectId ?? undefined}
       activeTripId={trip.id}
     >
       <section className="m-card accent-blue space-y-3">

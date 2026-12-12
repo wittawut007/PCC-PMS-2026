@@ -1,9 +1,11 @@
 "use server";
 
 import { auditedMutation } from "@/lib/project-audit";
+import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { NcrStatus } from "@prisma/client";
+import { NcrStatus, TaskStatus, WorkPackageStatus } from "@prisma/client";
+import { isApprovalCheckpointTask } from "@/lib/mobile/task-checkpoints";
 
 export interface InstallationSummaryItem {
   id: string;
@@ -300,12 +302,141 @@ export async function getQcInspectionData(inspectionNo: string) {
   return inspection;
 }
 
+export async function createQcInspectionAction(data: {
+  projectId: string;
+  packageId: string;
+  taskId?: string;
+  scope: string;
+  drawingRef?: string;
+  notes?: string;
+  photoUrls?: string[];
+}) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    throw new Error("กรุณาเข้าสู่ระบบก่อนทำรายการ");
+  }
+  if (!data.projectId || !data.packageId || !data.scope.trim()) {
+    throw new Error("กรุณาเลือกโครงการ ชุดงาน และระบุขอบเขตที่ขอตรวจ QC");
+  }
+
+  if (data.taskId) {
+    const existingPending = await prisma.qcInspection.findFirst({
+      where: { projectId: data.projectId, taskId: data.taskId, status: "PENDING" },
+      select: { inspectionNo: true },
+    });
+    if (existingPending) {
+      throw new Error(
+        `มีคำขอตรวจ ${existingPending.inspectionNo} สำหรับจุดนี้อยู่ระหว่างรอ QC แล้ว`
+      );
+    }
+  }
+
+  const inspectionNo = `IR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+  const created = await auditedMutation(
+    {
+      projectId: data.projectId,
+      action: "QC_INSPECTION_REQUESTED",
+      data: {
+        title: `ส่งคำขอตรวจ QC (${inspectionNo})`,
+        reference: inspectionNo,
+        scope: data.scope.trim(),
+        drawingRef: data.drawingRef?.trim() || null,
+        photoCount: data.photoUrls?.length || 0,
+      },
+    },
+    async (tx) => {
+      const pkg = await tx.workPackage.findFirst({
+        where: { id: data.packageId, projectId: data.projectId },
+        select: { code: true },
+      });
+
+      const ins = await tx.qcInspection.create({
+        data: {
+          inspectionNo,
+          projectId: data.projectId,
+          packageId: data.packageId,
+          taskId: data.taskId || null,
+          scope: data.scope.trim(),
+          drawingRef: data.drawingRef?.trim() || null,
+          status: "PENDING",
+          inspector: "รอเจ้าหน้าที่ QC ตรวจรับ",
+          notes: data.notes?.trim() || null,
+          photos: data.photoUrls || [],
+        },
+      });
+
+      if (data.taskId) {
+        const task = await tx.task.findFirst({
+          where: { id: data.taskId, projectId: data.projectId },
+          select: { id: true, status: true, actualStart: true },
+        });
+        if (task && task.status !== TaskStatus.QC_PASSED) {
+          await tx.task.update({
+            where: { id: task.id },
+            data: {
+              status: TaskStatus.IN_PROGRESS,
+              actualStart: task.actualStart ?? new Date(),
+            },
+          });
+        }
+      }
+
+      await tx.approvalTask.create({
+        data: {
+          projectId: data.projectId,
+          requestCode: ins.inspectionNo,
+          title: "ขอตรวจ QC",
+          category: "QC",
+          requestedBy: session.user.name || "วิศวกรโครงการ",
+          assignedRole: "QC",
+          packageCode: pkg?.code ?? null,
+          bomRef: ins.drawingRef || "Checklist QC",
+          requiredDate: new Date(),
+          dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+          status: "PENDING",
+          statusLabel: "รอ QC",
+          tabGroup: "WAITING_ME",
+          details: {
+            summary: ins.scope || "",
+            notes: ins.notes || "",
+          },
+          referenceDoc: ins.inspectionNo,
+        },
+      });
+
+      return ins;
+    }
+  );
+
+  revalidatePath("/installation");
+  revalidatePath("/approvals");
+  revalidatePath("/m/site");
+  revalidatePath("/m/site/work");
+  revalidatePath("/m/site/daily-log");
+  revalidatePath("/m/site/qc");
+  revalidatePath("/m/qc");
+  revalidatePath("/m/qc/inspections");
+  revalidatePath(`/projects/${data.projectId}`);
+  revalidatePath("/dashboard");
+
+  return { success: true, inspectionNo: created.inspectionNo, inspectionId: created.id };
+}
+
 export async function submitQcInspectionDecisionAction(formData: {
   inspectionNo: string;
   decision: "APPROVED" | "REJECTED" | "RE_INSPECT";
   scope: string;
   notes: string;
+  checklist?: Array<{
+    item: string;
+    ref?: string;
+    status: "passed" | "failed";
+    statusLabel: string;
+  }>;
+  photoUrls?: string[];
 }) {
+  const session = await auth();
   const inspection = await prisma.qcInspection.findUnique({
     where: { inspectionNo: formData.inspectionNo },
   });
@@ -314,47 +445,223 @@ export async function submitQcInspectionDecisionAction(formData: {
     throw new Error("ไม่พบรายการตรวจ QC นี้");
   }
 
-  const updated = await auditedMutation({ projectId: inspection.projectId, action: "QC_DECIDED", entityId: inspection.id, data: { title: "พิจารณาผลตรวจ QC", reference: inspection.inspectionNo, before: { status: inspection.status }, after: formData } }, async tx => {
-  const updated = await tx.qcInspection.update({
-    where: { inspectionNo: formData.inspectionNo },
-    data: {
-      status: formData.decision,
-      scope: formData.scope,
-      notes: formData.notes,
-    },
-  });
+  const existingPhotos = Array.isArray(inspection.photos)
+    ? inspection.photos.filter((p): p is string => typeof p === "string")
+    : [];
+  const mergedPhotos = [...new Set([...existingPhotos, ...(formData.photoUrls || [])])];
+  const actorName = session?.user?.name || inspection.inspector || "QC โครงการ";
 
-  // If rejected or re-inspect, ensure NCR exists
-  if (formData.decision === "REJECTED" || formData.decision === "RE_INSPECT") {
-    const existingNcr = await tx.ncrRecord.findFirst({
-      where: { referenceDoc: formData.inspectionNo },
-    });
-    if (!existingNcr) {
-      await tx.ncrRecord.create({
+  const result = await auditedMutation(
+    {
+      projectId: inspection.projectId,
+      action: "QC_DECIDED",
+      entityId: inspection.id,
+      data: {
+        title: "พิจารณาผลตรวจ QC",
+        reference: inspection.inspectionNo,
+        before: { status: inspection.status },
+        after: {
+          decision: formData.decision,
+          scope: formData.scope,
+          notes: formData.notes,
+        },
+      },
+    },
+    async (tx) => {
+      let ncrCode = inspection.ncrCode;
+
+      if (formData.decision === "REJECTED" || formData.decision === "RE_INSPECT") {
+        const existingNcr = await tx.ncrRecord.findFirst({
+          where: { referenceDoc: formData.inspectionNo },
+        });
+        if (existingNcr) {
+          ncrCode = existingNcr.code;
+        } else {
+          const newNcrCode = `NCR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+          await tx.ncrRecord.create({
+            data: {
+              code: newNcrCode,
+              projectId: inspection.projectId,
+              description: formData.notes || "พบข้อบกพร่องจากการตรวจ QC",
+              severity: formData.decision === "REJECTED" ? "CRITICAL" : "MAJOR",
+              location: formData.scope,
+              referenceDoc: formData.inspectionNo,
+              assignedTo: "ทีมติดตั้ง / วิศวกรหน้างาน",
+              dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+              status: NcrStatus.OPEN,
+              correctiveAction: "ดำเนินการตามวิธีที่วิศวกรอนุมัติ และขอตรวจซ้ำ",
+              history: [
+                {
+                  title: `เปิด NCR จาก ${formData.inspectionNo}`,
+                  at: new Date().toLocaleDateString("th-TH"),
+                  by: actorName,
+                  done: true,
+                },
+              ],
+            },
+          });
+          ncrCode = newNcrCode;
+        }
+      }
+
+      const updated = await tx.qcInspection.update({
+        where: { inspectionNo: formData.inspectionNo },
         data: {
-          code: `NCR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-          projectId: inspection.projectId,
-          description: formData.notes || "พบข้อบกพร่องจากการตรวจ QC",
-          severity: "MAJOR",
-          location: formData.scope,
-          referenceDoc: formData.inspectionNo,
-          assignedTo: "ทีมติดตั้ง / วิศวกรหน้างาน",
-          dueDate: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-          status: NcrStatus.OPEN,
-          correctiveAction: "ดำเนินการตามวิธีที่วิศวกรอนุมัติ และขอตรวจซ้ำ",
+          status: formData.decision,
+          scope: formData.scope,
+          notes: formData.notes,
+          inspector: actorName,
+          inspectedAt: new Date(),
+          photos: mergedPhotos,
+          ncrCode,
+          ...(formData.checklist ? { checklist: formData.checklist } : {}),
         },
       });
+
+      if (inspection.taskId) {
+        const linkedTask = await tx.task.findUnique({
+          where: { id: inspection.taskId },
+          select: { id: true, code: true, gateCode: true },
+        });
+        if (linkedTask) {
+          await tx.task.update({
+            where: { id: linkedTask.id },
+            data:
+              formData.decision === "APPROVED"
+                ? { status: TaskStatus.QC_PASSED, actualEnd: new Date() }
+                : { status: TaskStatus.BLOCKED },
+          });
+          const gateCodes = [
+            ...new Set([linkedTask.gateCode, linkedTask.code].filter((c): c is string => Boolean(c))),
+          ];
+          if (gateCodes.length > 0) {
+            await tx.approvalGate.updateMany({
+              where: {
+                projectId: inspection.projectId,
+                gateCode: { in: gateCodes },
+              },
+              data: {
+                status: formData.decision === "APPROVED" ? "APPROVED" : "REJECTED",
+                approver: actorName,
+              },
+            });
+          }
+        }
+      }
+
+      if (formData.decision === "APPROVED" && inspection.packageId) {
+        const logsToVerify = await tx.dailyLog.findMany({
+          where: {
+            projectId: inspection.projectId,
+            packageId: inspection.packageId,
+            qcStatus: "NOT_VERIFIED",
+          },
+          select: { id: true, taskId: true },
+        });
+
+        await tx.dailyLog.updateMany({
+          where: {
+            projectId: inspection.projectId,
+            packageId: inspection.packageId,
+            qcStatus: "NOT_VERIFIED",
+          },
+          data: { qcStatus: "VERIFIED" },
+        });
+
+        const donePromoted = await tx.task.updateMany({
+          where: {
+            projectId: inspection.projectId,
+            packageId: inspection.packageId,
+            isGate: false,
+            status: TaskStatus.DONE,
+          },
+          data: {
+            status: TaskStatus.QC_PASSED,
+            actualEnd: new Date(),
+          },
+        });
+
+        if (donePromoted.count === 0) {
+          const linkedTaskIds = [...new Set(logsToVerify.map((l) => l.taskId).filter((id): id is string => Boolean(id)))];
+          if (linkedTaskIds.length > 0) {
+            await tx.task.updateMany({
+              where: {
+                id: { in: linkedTaskIds },
+                projectId: inspection.projectId,
+                packageId: inspection.packageId,
+                isGate: false,
+                status: TaskStatus.IN_PROGRESS,
+              },
+              data: {
+                status: TaskStatus.QC_PASSED,
+                actualEnd: new Date(),
+              },
+            });
+          }
+        }
+
+        const pkgTasks = await tx.task.findMany({
+          where: {
+            projectId: inspection.projectId,
+            packageId: inspection.packageId,
+            isGate: false,
+            status: { not: TaskStatus.SKIPPED },
+          },
+          select: { status: true },
+        });
+        const allQcPassed = pkgTasks.length > 0 && pkgTasks.every((t) => t.status === TaskStatus.QC_PASSED);
+        await tx.workPackage.update({
+          where: { id: inspection.packageId },
+          data: {
+            status: allQcPassed ? WorkPackageStatus.COMPLETED : WorkPackageStatus.IN_PROGRESS,
+          },
+        });
+      }
+
+      await tx.approvalTask.updateMany({
+        where: {
+          projectId: inspection.projectId,
+          requestCode: inspection.inspectionNo,
+        },
+        data:
+          formData.decision === "APPROVED"
+            ? {
+                status: "APPROVED",
+                statusLabel: "ผ่าน QC",
+                tabGroup: "HISTORY",
+                assignedTo: actorName,
+              }
+            : {
+                status: "REJECTED",
+                statusLabel: "ส่งกลับแก้ไข",
+                tabGroup: "RETURNED",
+                assignedTo: actorName,
+                referenceDoc: ncrCode || inspection.inspectionNo,
+              },
+      });
+
+      return { updated, ncrCode };
     }
-  }
+  );
 
-
-    return updated;
-
-  });
-
+  revalidatePath("/dashboard");
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${inspection.projectId}`);
   revalidatePath("/installation");
   revalidatePath(`/installation/inspection/${formData.inspectionNo}`);
-  return { success: true, inspection: updated };
+  revalidatePath("/reports");
+  revalidatePath("/owner");
+  revalidatePath("/approvals");
+  revalidatePath("/m/site");
+  revalidatePath("/m/site/work");
+  revalidatePath("/m/site/daily-log");
+  revalidatePath("/m/site/qc");
+  revalidatePath("/m/qc");
+  revalidatePath("/m/qc/inspections");
+  revalidatePath("/m/qc/ncr");
+  revalidatePath("/m/owner");
+
+  return { success: true, inspection: result.updated, ncrCode: result.ncrCode };
 }
 
 export async function getNcrData(code: string) {
@@ -373,7 +680,9 @@ export async function submitNcrAction(data: {
   actionType: "UPDATE" | "REQUEST_REINSPECT" | "CLOSE";
   correctiveAction?: string;
   verificationNotes?: string;
+  photoUrls?: string[];
 }) {
+  const session = await auth();
   const ncr = await prisma.ncrRecord.findUnique({
     where: { code: data.code },
   });
@@ -389,45 +698,72 @@ export async function submitNcrAction(data: {
     newStatus = NcrStatus.CLOSED;
   }
 
+  const actorName = session?.user?.name || "ผู้ปฏิบัติงาน";
   const updatedHistory = Array.isArray(ncr.history) ? [...ncr.history] : [];
   if (data.actionType === "REQUEST_REINSPECT") {
     updatedHistory.push({
       title: "ส่งตรวจซ้ำ",
-      at: `${new Date().toLocaleDateString("th-TH")} · แนบหลักฐานเรียบร้อย`,
+      at: new Date().toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }),
+      by: actorName,
+      note: data.verificationNotes || data.correctiveAction || "",
+      photos: data.photoUrls || [],
       done: true,
     });
   } else if (data.actionType === "CLOSE") {
     updatedHistory.push({
       title: "ปิด NCR",
-      at: `${new Date().toLocaleDateString("th-TH")} · วิศวกรโครงการอนุมัติ`,
+      at: new Date().toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }),
+      by: actorName,
+      note: data.verificationNotes || "ตรวจซ้ำผ่านเรียบร้อย",
+      photos: data.photoUrls || [],
       done: true,
     });
   }
 
-  const updated = await auditedMutation({ projectId: ncr.projectId, action: "NCR_UPDATED", entityId: ncr.id, data: { title: "ดำเนินการข้อบกพร่อง NCR", reference: ncr.code, before: { status: ncr.status, correctiveAction: ncr.correctiveAction }, after: { ...data, status: newStatus } } }, async tx => {
-  const updated = await tx.ncrRecord.update({
-    where: { code: data.code },
-    data: {
-      status: newStatus,
-      correctiveAction: data.correctiveAction || ncr.correctiveAction,
-      verificationNotes: data.verificationNotes || ncr.verificationNotes,
-      history: updatedHistory,
+  const updated = await auditedMutation(
+    {
+      projectId: ncr.projectId,
+      action: "NCR_UPDATED",
+      entityId: ncr.id,
+      data: {
+        title: "ดำเนินการข้อบกพร่อง NCR",
+        reference: ncr.code,
+        before: { status: ncr.status, correctiveAction: ncr.correctiveAction },
+        after: { ...data, status: newStatus },
+      },
     },
-  });
+    async (tx) => {
+      return await tx.ncrRecord.update({
+        where: { code: data.code },
+        data: {
+          status: newStatus,
+          correctiveAction: data.correctiveAction || ncr.correctiveAction,
+          verificationNotes: data.verificationNotes || ncr.verificationNotes,
+          ...(data.actionType === "CLOSE" ? { closedAt: new Date() } : {}),
+          history: updatedHistory,
+        },
+      });
+    }
+  );
 
-
-    return updated;
-
-  });
-
+  revalidatePath("/dashboard");
+  if (ncr.projectId) revalidatePath(`/projects/${ncr.projectId}`);
   revalidatePath("/installation");
   revalidatePath(`/installation/ncr/${data.code}`);
+  revalidatePath("/reports");
+  revalidatePath("/m/site");
+  revalidatePath("/m/site/work");
+  revalidatePath("/m/site/daily-log");
+  revalidatePath("/m/site/qc");
+  revalidatePath("/m/qc");
+  revalidatePath("/m/qc/ncr");
   return { success: true, ncr: updated };
 }
 
 export async function createDailyLogAction(data: {
   projectId: string;
   packageId?: string;
+  taskId?: string;
   logDate: string;
   location: string;
   activity: string;
@@ -438,30 +774,109 @@ export async function createDailyLogAction(data: {
   equipment?: string;
   issues?: string;
   description?: string;
+  markTaskDone?: boolean;
+  photoIds?: string[];
+  photoUrls?: string[];
 }) {
-  const newLog = await auditedMutation({ projectId: data.projectId, action: "DAILY_LOG_CREATED", data: { title: data.activity, ...data } }, async tx => {
-  return await tx.dailyLog.create({
-    data: {
+  const session = await auth();
+  if (data.taskId) {
+    const targetTask = await prisma.task.findFirst({
+      where: { id: data.taskId, projectId: data.projectId },
+      select: { id: true, code: true, name: true, isGate: true },
+    });
+    if (targetTask && isApprovalCheckpointTask(targetTask)) {
+      throw new Error(
+        "ขั้นตอนนี้เป็นจุดอนุมัติโดย QC ไม่อนุญาตให้บันทึกผลงานเอง กรุณาส่งคำขอตรวจคุณภาพ (QC)"
+      );
+    }
+  }
+  const newLog = await auditedMutation(
+    {
       projectId: data.projectId,
-      packageId: data.packageId,
-      logDate: new Date(data.logDate),
-      location: data.location,
-      activity: data.activity,
-      quantity: Number(data.quantity),
-      unit: data.unit,
-      workers: Number(data.workers),
-      workHours: Number(data.workHours),
-      equipment: data.equipment,
-      issues: data.issues,
-      description: data.description || `${data.activity} ${data.quantity} ${data.unit} ณ ตำแหน่ง ${data.location}`,
-      status: "DRAFT",
-      qcStatus: "NOT_VERIFIED",
+      action: "DAILY_LOG_CREATED",
+      data: {
+        title: data.activity,
+        quantity: Number(data.quantity),
+        unit: data.unit,
+        location: data.location,
+        photoCount: data.photoUrls?.length || 0,
+      },
     },
-  });
+    async (tx) => {
+      const log = await tx.dailyLog.create({
+        data: {
+          projectId: data.projectId,
+          packageId: data.packageId || null,
+          taskId: data.taskId || null,
+          logDate: new Date(data.logDate),
+          location: data.location,
+          activity: data.activity,
+          quantity: Number(data.quantity),
+          unit: data.unit,
+          workers: Number(data.workers),
+          workHours: Number(data.workHours),
+          equipment: data.equipment,
+          issues: data.issues,
+          description:
+            data.description ||
+            `${data.activity} ${data.quantity} ${data.unit} ณ ตำแหน่ง ${data.location}`,
+          status: "SUBMITTED",
+          qcStatus: "NOT_VERIFIED",
+          photos: data.photoUrls || [],
+          createdById: session?.user?.id || null,
+        },
+      });
 
-  });
+      if (data.photoIds && data.photoIds.length > 0) {
+        await tx.evidenceFile.updateMany({
+          where: { id: { in: data.photoIds }, projectId: data.projectId },
+          data: { dailyLogId: log.id },
+        });
+      }
 
+      if (data.taskId) {
+        const task = await tx.task.findFirst({
+          where: { id: data.taskId, projectId: data.projectId },
+          select: { id: true, status: true, actualStart: true },
+        });
+        if (task && task.status !== TaskStatus.QC_PASSED) {
+          await tx.task.update({
+            where: { id: task.id },
+            data: {
+              status: data.markTaskDone ? TaskStatus.DONE : TaskStatus.IN_PROGRESS,
+              actualStart: task.actualStart ?? new Date(),
+              ...(data.markTaskDone ? { actualEnd: new Date() } : {}),
+            },
+          });
+        }
+      }
+
+      if (data.packageId) {
+        const pkg = await tx.workPackage.findFirst({
+          where: { id: data.packageId, projectId: data.projectId },
+          select: { id: true, status: true },
+        });
+        if (pkg && (pkg.status === WorkPackageStatus.PENDING || pkg.status === WorkPackageStatus.READY)) {
+          await tx.workPackage.update({
+            where: { id: pkg.id },
+            data: { status: WorkPackageStatus.IN_PROGRESS },
+          });
+        }
+      }
+
+      return log;
+    }
+  );
+
+  revalidatePath("/dashboard");
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${data.projectId}`);
   revalidatePath("/installation");
   revalidatePath("/installation/daily-log/new");
+  revalidatePath("/reports");
+  revalidatePath("/owner");
+  revalidatePath("/m/site");
+  revalidatePath("/m/site/work");
+  revalidatePath("/m/qc");
   return { success: true, log: newLog };
 }

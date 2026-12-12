@@ -3,7 +3,6 @@ import { OwnerPhotoGallery } from "@/components/mobile/OwnerPhotoGallery";
 import { auth } from "@/auth";
 import { getOwnerMobileData } from "@/lib/mobile/owner-data";
 import { OwnerMobileShell } from "@/components/mobile/OwnerMobileShell";
-import { MobileProjectPicker } from "@/components/mobile/MobileProjectPicker";
 
 interface OwnerUpdatesPageProps {
   searchParams: Promise<{ projectId?: string }>;
@@ -27,16 +26,6 @@ export default async function OwnerUpdatesPage({ searchParams }: OwnerUpdatesPag
       projectId={current?.id}
       hasNotificationDot={data.publications.length > 0}
     >
-      {current && (
-        <section className="m-card">
-          <MobileProjectPicker
-            projects={data.projects}
-            selectedProjectId={current.id}
-            label="โครงการของคุณ"
-          />
-        </section>
-      )}
-
       {data.publications.length === 0 ? (
         <aside className="m-info orange">
           <h2>ยังไม่มีอัปเดตเผยแพร่</h2>

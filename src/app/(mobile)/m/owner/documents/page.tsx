@@ -3,7 +3,6 @@ import { OwnerDocumentList } from "@/components/mobile/OwnerDocumentList";
 import { auth } from "@/auth";
 import { getOwnerMobileData } from "@/lib/mobile/owner-data";
 import { OwnerMobileShell } from "@/components/mobile/OwnerMobileShell";
-import { MobileProjectPicker } from "@/components/mobile/MobileProjectPicker";
 
 interface OwnerDocumentsPageProps {
   searchParams: Promise<{ projectId?: string }>;
@@ -29,16 +28,6 @@ export default async function OwnerDocumentsPage({
       projectId={current?.id}
       hasNotificationDot={data.publications.length > 0}
     >
-      {current && (
-        <section className="m-card">
-          <MobileProjectPicker
-            projects={data.projects}
-            selectedProjectId={current.id}
-            label="โครงการของคุณ"
-          />
-        </section>
-      )}
-
       <aside className="m-info">
         <h2>เอกสารที่เผยแพร่แล้ว</h2>
         <p>แสดงเฉพาะเอกสาร สัญญา แบบก่อสร้าง และรายงานที่เจ้าของโครงการมีสิทธิ์เข้าถึง</p>

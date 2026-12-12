@@ -18,6 +18,7 @@ interface MobileReviewSheetProps {
   busy?: boolean;
   error?: string | null;
   confirmLabel?: string;
+  children?: React.ReactNode;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -31,6 +32,7 @@ export function MobileReviewSheet({
   busy = false,
   error,
   confirmLabel = "ยืนยันบันทึก",
+  children,
   onConfirm,
   onClose,
 }: MobileReviewSheetProps) {
@@ -72,7 +74,9 @@ export function MobileReviewSheet({
           ))}
         </dl>
 
-        {photos.length > 0 && (
+        {children}
+
+        {!children && photos.length > 0 && (
           <div className="space-y-1.5">
             <div className="text-xs font-bold text-[#0D2B62]">
               ภาพหลักฐานที่จะบันทึก ({photos.length} ภาพ)
