@@ -262,10 +262,10 @@
   z-index: 0;
 }
 
-/* Summary Grid (3 Cards) */
+/* Summary Grid (3 Cards) aligned with Home Dashboard */
 .pd-summary-grid {
   display: grid;
-  grid-template-columns: 1.05fr 1.2fr 1fr;
+  grid-template-columns: 1.12fr 1.28fr 0.96fr;
   gap: 14px;
   margin-bottom: 16px;
 }
@@ -273,6 +273,11 @@
 .projects-dashboard .pd-summary-grid > .card {
   padding: 16px;
   min-width: 0;
+  border: 1px solid #e0e9f5;
+  border-radius: 13px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
 }
 
 .pd-summary-grid .card-head {
@@ -280,180 +285,348 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
 
 .pd-summary-grid h2 {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.4;
   font-weight: 700;
-  color: #0f3067;
+  color: #0f2b5c;
   margin: 0;
 }
 
 .pd-summary-grid h2 .icon {
-  color: #1675ff;
-  width: 20px;
-  height: 20px;
+  color: #5b79a6;
+  width: 18px;
+  height: 18px;
   flex: none;
 }
 
 .pd-caption {
-  margin: 3px 0 14px;
-  color: #6e86aa;
+  margin: 0 0 12px;
+  color: #64748b;
   font-size: 11px;
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
-/* Donut Chart */
+/* Card 1: Status Donut + Interactive Bar Legend */
 .pd-status-body {
+  flex: 1;
   display: flex;
-  gap: 20px;
+  gap: 12px;
   align-items: center;
-  min-height: 190px;
-}
-
-.pd-donut {
-  width: 142px;
-  height: 142px;
-  border-radius: 50%;
-  background: var(--donut);
-  padding: 19px;
-  flex: none;
-}
-
-.pd-donut > div {
-  background: white;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.pd-donut strong {
-  font-size: 30px;
-  line-height: 1.2;
-  color: #0f3067;
-  font-weight: 800;
-}
-
-.pd-donut small {
-  font-size: 11px;
-  color: #7188aa;
+  min-height: 185px;
 }
 
 .pd-status-legend {
   flex: 1;
   min-width: 0;
-  display: grid;
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.pd-status-legend > div {
+.pd-legend-row {
+  padding: 4px 5px;
+  border-radius: 7px;
+  transition: background-color 0.15s;
+}
+
+.pd-legend-row.is-highlighted {
+  background: #f3f7fd;
+}
+
+.pd-legend-top {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) 20px 38px;
-  gap: 7px;
+  grid-template-columns: 7px 1fr auto auto;
+  gap: 5px;
   align-items: center;
-  font-size: 11px;
+  font-size: 11.5px;
 }
 
-.pd-status-legend i {
-  height: 9px;
-  width: 9px;
+.pd-legend-top i {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
+  display: block;
 }
 
-.pd-status-legend small {
-  color: #6882ab;
-  text-align: right;
-  font-size: 10px;
+.pd-legend-label {
+  color: #334e78;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.pd-status-legend b {
-  color: #153467;
-  text-align: right;
+.pd-legend-top b {
   font-weight: 700;
+  color: #0f2b5c;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Finance / Progress Widget */
+.pd-legend-top small {
+  font-size: 10.5px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+  min-width: 30px;
+  text-align: right;
+}
+
+.pd-legend-bar {
+  margin-top: 3px;
+  height: 4px;
+  border-radius: 99px;
+  background: #edf2fa;
+  overflow: hidden;
+}
+
+.pd-legend-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.35s ease;
+}
+
+/* Card 2: Finance + Progress Infographic */
 #project-finance-scope {
-  max-width: 175px;
+  max-width: 170px;
   font-size: 11px;
-  padding: 6px 10px;
-  min-height: 32px;
+  padding: 5px 9px;
+  min-height: 30px;
+  border: 1px solid #dce6f4;
+  border-radius: 8px;
+  color: #0f2b5c;
+  background: #fff;
 }
 
-.pd-finance-stat {
-  margin-top: 13px;
+.pd-finance-infographic {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.pd-finance-stat > div:first-child {
+.pd-infographic-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pd-budget-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 112px;
+}
+
+.pd-budget-mini-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+}
+
+.pd-budget-mini-head small {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.pd-budget-mini-head strong {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f2b5c;
+  font-variant-numeric: tabular-nums;
+}
+
+.pd-budget-mini-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.pd-gauge-mini {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pd-finance-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  padding-top: 8px;
+  border-top: 1px solid #edf2fa;
+}
+
+.pd-fbar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pd-fbar-meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  margin-bottom: 6px;
-  color: #26436f;
+  gap: 6px;
+  font-size: 11px;
 }
 
-.pd-finance-stat strong {
-  font-size: 17px;
-  color: #0968ec;
-  line-height: 1.4;
-  font-weight: 800;
+.pd-fbar-meta span {
+  color: #475569;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.pd-finance-stat small {
-  font-size: 10px;
-  color: #748bad;
+.pd-fbar-meta b {
+  color: #0f2b5c;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pd-fbar-track {
+  height: 7px;
+  border-radius: 99px;
+  background: #edf2fa;
+  overflow: hidden;
+}
+
+.pd-fbar-track i {
   display: block;
-  text-align: right;
-  margin-top: 4px;
-}
-
-.pd-finance-stat .green {
-  color: #07915f;
-}
-
-.pd-finance-stat .purple {
-  color: #7049da;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.35s ease;
 }
 
 .pd-meter {
-  height: 7px;
-  border-radius: 4px;
-  background: #eaf0f8;
+  height: 11px;
+  border-radius: 999px;
+  background: #e8eef7;
   overflow: hidden;
-  min-width: 65px;
-  border: 1px solid #e0e8f4;
+  min-width: 72px;
+  border: 1px solid #dce6f4;
   margin: 5px 0;
 }
 
 .pd-meter i {
   height: 100%;
   display: block;
-  border-radius: 4px;
+  border-radius: 999px;
   background: linear-gradient(90deg, #489aff, #1675ff);
+  transition: width 0.3s ease;
 }
 
 .pd-meter.green i {
-  background: linear-gradient(90deg, #49c9a1, #16a46f);
+  background: linear-gradient(90deg, #22c58b, #16a46f);
 }
 
 .pd-meter.purple i {
-  background: linear-gradient(90deg, #ae91ff, #926df4);
+  background: linear-gradient(90deg, #9d7af8, #7745df);
+}
+
+/* Dual Progress Cell (ทำแล้ว + ผ่าน QC) */
+.pd-progress-cell {
+  min-width: 114px;
+}
+
+.pd-dual-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pd-prog-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pd-dual-progress .pd-meter {
+  margin: 0;
+}
+
+.pd-prog-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  line-height: 1.2;
+}
+
+.pd-prog-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #47628b;
+  white-space: nowrap;
+}
+
+.pd-prog-label .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.pd-prog-label .dot.green {
+  background: #16b77b;
+}
+
+.pd-prog-label .dot.purple {
+  background: #7745df;
+}
+
+.pd-prog-val {
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pd-prog-val.green {
+  color: #04814f;
+}
+
+.pd-prog-val.purple {
+  color: #6d28d9;
 }
 
 /* Attention Panel */
+.pd-attention-head-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #ffedf0;
+  border: 1px solid #fecdd3;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #d82942;
+  white-space: nowrap;
+}
+
 .pd-attention {
   display: grid;
+  gap: 2px;
 }
 
 .pd-attention button {
@@ -461,16 +634,21 @@
   align-items: center;
   gap: 9px;
   border: 0;
-  border-bottom: 1px solid #edf1f7;
-  background: white;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 7px;
+  background: transparent;
   cursor: pointer;
   text-align: left;
-  padding: 6px 4px;
-  color: #385984;
+  padding: 6px 6px;
+  color: #1e3a6d;
   font: inherit;
-  font-size: 11px;
+  font-size: 11.5px;
   min-width: 0;
-  transition: background-color .15s;
+  transition: background-color 0.15s;
+}
+
+.pd-attention button:hover {
+  background: #f8fbff;
 }
 
 .pd-attention button:last-child {
@@ -480,22 +658,33 @@
 .pd-attention button > b {
   font-weight: 500;
   flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.pd-attention button > span {
-  display: flex;
+.pd-att-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #eff6ff;
   color: #1675ff;
+  flex-shrink: 0;
 }
 
-.pd-attention button > span .icon {
-  width: 17px;
-  height: 17px;
+.pd-att-icon .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .pd-attention button > .icon {
   width: 13px;
   height: 13px;
-  color: #6986af;
+  color: #94a3b8;
+  flex-shrink: 0;
 }
 
 .pd-attention em {
@@ -506,30 +695,54 @@
   border-radius: 20px;
   min-width: 26px;
   text-align: center;
-  padding: 3px 6px;
+  padding: 2px 7px;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pd-attention em.is-zero {
+  background: #f1f5f9;
+  color: #94a3b8;
 }
 
 .pd-attention button[aria-pressed="true"] {
   background: #edf5ff;
-  border-radius: 7px;
-  padding-left: 8px;
+  box-shadow: inset 0 0 0 1px #bfdbfe;
 }
 
-.pd-attention .orange > span {
-  color: #ed8b16;
+.pd-attention .orange .pd-att-icon {
+  background: #fff7eb;
+  color: #e48614;
 }
 
-.pd-attention .green > span {
-  color: #00a16b;
+.pd-attention .orange em:not(.is-zero) {
+  background: #fff3e0;
+  color: #c2510a;
 }
 
-.pd-attention .red > span {
-  color: #ed3c4f;
+.pd-attention .green .pd-att-icon {
+  background: #eaf8f2;
+  color: #059465;
 }
 
-.pd-attention .blue > span {
+.pd-attention .green em:not(.is-zero) {
+  background: #e7f7ef;
+  color: #059465;
+}
+
+.pd-attention .red .pd-att-icon {
+  background: #ffedef;
+  color: #e11d48;
+}
+
+.pd-attention .blue .pd-att-icon {
+  background: #e9f2ff;
   color: #1675ff;
+}
+
+.pd-attention .blue em:not(.is-zero) {
+  background: #e9f2ff;
+  color: #075dd8;
 }
 
 /* Main Project Register Table Card */
@@ -573,7 +786,7 @@
 
 .pd-project-table {
   width: 100%;
-  min-width: 1040px;
+  min-width: 980px;
   border-collapse: collapse;
   table-layout: auto;
 }
@@ -581,7 +794,7 @@
 .projects-dashboard .pd-project-table th {
   font-size: 10px;
   font-weight: 600;
-  padding: 10px 8px;
+  padding: 10px 6px;
   background: #f1f6fd;
   color: #617fac;
   white-space: nowrap;
@@ -590,7 +803,7 @@
 
 .projects-dashboard .pd-project-table td {
   font-size: 11px;
-  padding: 12px 8px;
+  padding: 11px 6px;
   vertical-align: middle;
   border-bottom: 1px solid #d8e2ef;
   color: #22446f;
@@ -610,7 +823,7 @@
 }
 
 .projects-dashboard .pd-project-table .pd-project-row > .pd-status-cell {
-  background-color: color-mix(in srgb, var(--pd-row-tint) 25%, white);
+  background-color: white;
   transition: background-color 0.15s ease;
 }
 
@@ -661,7 +874,7 @@
 }
 
 .projects-dashboard .pd-project-table .pd-identity {
-  min-width: 190px;
+  min-width: 165px;
 }
 
 .pd-project-table .pd-identity > small:first-child {
@@ -873,6 +1086,13 @@
   .pd-summary-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+  }
+  .pd-infographic-pair {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pd-finance-bars {
+    grid-template-columns: 1fr;
   }
   .pd-operation-grid {
     grid-template-columns: minmax(0, 1fr);

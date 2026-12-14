@@ -1,0 +1,88 @@
+/* Production Tracking Control Center Styles */
+
+.prod-pipeline {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.prod-pipe-step {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  border: 1px solid #e2ebf7;
+  background: #f8fbff;
+  text-align: center;
+}
+
+.prod-pipe-step.orange {
+  background: #fff8ee;
+  border-color: #fde3b8;
+}
+
+.prod-pipe-step.purple {
+  background: #f5f0ff;
+  border-color: #dfd2ff;
+}
+
+.prod-pipe-step.blue {
+  background: #f0f6ff;
+  border-color: #cfe2ff;
+}
+
+.prod-pipe-step.green {
+  background: #eefbf5;
+  border-color: #c6f0dd;
+}
+
+.prod-pipe-step small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.prod-pipe-step b {
+  font-size: 20px;
+  line-height: 1.15;
+  font-weight: 800;
+  color: #0f2b5c;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .prod-pipeline {
+    flex-wrap: wrap;
+  }
+  .prod-pipe-step {
+    min-width: calc(50% - 8px);
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #production-print-sheet,
+  #production-print-sheet * {
+    visibility: visible !important;
+  }
+  #production-print-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    padding: 24px !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

@@ -5,6 +5,7 @@ import {
   getMaxExtractionFileSizeBytes,
 } from "@/lib/ai/document-reader";
 import { extractProjectFromDocument } from "@/lib/ai/project-document-extractor";
+import { getAiIntegrationSettings } from "@/lib/settings-phase34-store";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -58,7 +59,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const maxBytes = getMaxExtractionFileSizeBytes();
+    const aiSettings = await getAiIntegrationSettings();
+    if (!aiSettings.enabled) {
+      return Response.json(
+        { error: "ฟีเจอร์ AI อ่านเอกสารสร้างโครงการถูกปิดใช้งานโดยผู้ดูแลระบบ" },
+        { status: 403 }
+      );
+    }
+
+    const defaultMaxBytes = getMaxExtractionFileSizeBytes();
+    const configuredMaxBytes = aiSettings.maxFileSizeMb * 1024 * 1024;
+    const maxBytes = Math.min(defaultMaxBytes, configuredMaxBytes) || configuredMaxBytes;
     const contentLength = Number(request.headers.get("content-length"));
     if (Number.isFinite(contentLength) && contentLength > maxBytes + 131_072) {
       const maxMb = Math.round(maxBytes / (1024 * 1024));

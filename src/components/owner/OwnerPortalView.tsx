@@ -14,8 +14,10 @@ import {
   Clock,
   Lock,
 } from "lucide-react";
+import type { OwnerPortalPolicy } from "@/lib/settings-phase34-defaults";
 
 interface OwnerPortalViewProps {
+  policy?: OwnerPortalPolicy;
   data: {
     project: any;
     metrics: {
@@ -34,7 +36,14 @@ interface OwnerPortalViewProps {
   };
 }
 
-export function OwnerPortalView({ data }: OwnerPortalViewProps) {
+export function OwnerPortalView({ data, policy }: OwnerPortalViewProps) {
+  const showQc = policy?.showQcProgress !== false;
+  const showSchedule = policy?.showDeliverySchedule !== false;
+  const showDocs = policy?.showPublishedDocuments !== false;
+  const showPhotos = policy?.showPublishedPhotos !== false;
+  const showBilling = policy?.showBillingPeriods !== false;
+  const welcomeText =
+    policy?.welcomeMessage || "แสดงเฉพาะข้อมูลที่เผยแพร่ให้คุณ (ไม่มีต้นทุนภายใน)";
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Top Header & Breadcrumb matching SVG 30 */}
@@ -58,7 +67,7 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
 
           <div className="flex items-center gap-2 bg-blue-50/70 border border-blue-200 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#075DD8]">
             <Lock className="w-3.5 h-3.5" />
-            <span>แสดงเฉพาะข้อมูลที่เผยแพร่ให้คุณ (ไม่มีต้นทุนภายใน)</span>
+            <span>{welcomeText}</span>
           </div>
         </div>
       </div>
@@ -66,6 +75,7 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
       {/* 3 Key Stat Cards matching SVG 30 */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {/* Card 1: ความก้าวหน้าผ่าน QC */}
+        {showQc && (
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
@@ -84,8 +94,10 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
             />
           </div>
         </div>
+        )}
 
         {/* Card 2: เป้าหมายส่งมอบ */}
+        {showSchedule && (
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
@@ -110,8 +122,10 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
             </span>
           </div>
         </div>
+        )}
 
         {/* Card 3: งวดรอชำระ */}
+        {showBilling && (
         <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
@@ -136,11 +150,13 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
             </span>
           </div>
         </div>
+        )}
       </div>
 
       {/* 2-Column Section: ความก้าวหน้ารายประเภทงาน & เอกสารที่เผยแพร่ */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column (6 cols): ความก้าวหน้ารายประเภทงาน */}
+        {showQc && (
         <div className="lg:col-span-6 bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-gray-100">
             <h2 className="text-sm font-bold text-[#132142]">ความก้าวหน้ารายประเภทงาน</h2>
@@ -164,8 +180,10 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
             ))}
           </div>
         </div>
+        )}
 
         {/* Right Column (6 cols): เอกสารที่เผยแพร่ */}
+        {showDocs && (
         <div className="lg:col-span-6 bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-gray-100">
             <h2 className="text-sm font-bold text-[#132142]">เอกสารที่เผยแพร่</h2>
@@ -217,11 +235,13 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
             </table>
           </div>
         </div>
+        )}
       </div>
 
       {/* Bottom 2-Column: ภาพความก้าวหน้าล่าสุด & งวดเรียกเก็บของโครงการ */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* ภาพความก้าวหน้าล่าสุด (6 cols) */}
+        {showPhotos && (
         <div className="lg:col-span-6 bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
           <h2 className="text-sm font-bold text-[#132142] flex items-center gap-2 pb-3 border-b border-gray-100">
             <Camera className="w-4 h-4 text-[#075DD8]" />
@@ -255,8 +275,10 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
             )}
           </div>
         </div>
+        )}
 
         {/* งวดเรียกเก็บของโครงการ (6 cols) */}
+        {showBilling && (
         <div className="lg:col-span-6 bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-4">
           <h2 className="text-sm font-bold text-[#132142] flex items-center gap-2 pb-3 border-b border-gray-100">
             <CreditCard className="w-4 h-4 text-[#075DD8]" />
@@ -304,6 +326,7 @@ export function OwnerPortalView({ data }: OwnerPortalViewProps) {
             </table>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

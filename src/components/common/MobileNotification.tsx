@@ -49,7 +49,7 @@ const INITIAL_NOTIFICATIONS: MobileNotificationItem[] = [
   {
     id: "notif-approval",
     title: "มีเอกสารคำขอเบิกวัสดุรออนุมัติ",
-    message: "สมชาย PM ส่งคำขอเบิกวัสดุ #MR-26001 (โครงการ PCC-26001)",
+    message: "สมชาย กิตติเจริญ ส่งคำขอเบิกวัสดุ #MR-26001 (โครงการ PCC-26001)",
     time: "15 นาทีที่แล้ว",
     category: "งานรออนุมัติ",
     href: "/approvals",

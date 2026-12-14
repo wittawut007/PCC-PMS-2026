@@ -2,12 +2,14 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { buildInventoryDashboardData } from "@/lib/inventory/inventory-service";
+import { inferWorkType } from "@/lib/inventory/types";
 import { MaterialsClientView, MaterialRowData } from "./MaterialsClientView";
 
 export const metadata: Metadata = {
   title: "วัสดุและคลัง | PCC PMS 2026",
   description:
-    "ระบบบริหารจัดการวัสดุ เชื่อมข้อมูล BOM คลัง ผลิต ขนส่ง และตรวจรับ",
+    "ระบบบริหารจัดการวัสดุ เชื่อมข้อมูลคงเหลือในคลัง ความต้องการใช้ แผนผลิตเพิ่ม การเบิกจ่าย และ BOM โครงการ",
 };
 
 interface MaterialsPageProps {
@@ -19,67 +21,91 @@ export default async function MaterialsPage({ searchParams }: MaterialsPageProps
   if (!session?.user) redirect("/login");
 
   const { projectId } = await searchParams;
-
-  // 1. Fetch all projects
-  const allProjects = await prisma.project.findMany({
-    select: {
-      id: true,
-      code: true,
-      name: true,
-      workType: true,
-      status: true,
-    },
-    orderBy: { code: "asc" },
-  });
-
   const selectedProjectId = projectId || "";
 
-  // 2. Fetch drawings with BOM items
-  const drawings = await prisma.drawing.findMany({
-    where: selectedProjectId ? { projectId: selectedProjectId } : undefined,
-    include: {
-      bomItems: true,
-      workPackage: true,
-      project: {
-        select: { id: true, code: true, name: true },
-      },
-    },
+  // 1. Fetch all projects and global BOM / Request / ProductionOrder records
+  //    so shared warehouse stock reflects cross-project demand accurately.
+  const [allProjects, allDrawings, allRequests, allProductionOrders] =
+    await Promise.all([
+      prisma.project.findMany({
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          workType: true,
+          status: true,
+        },
+        orderBy: { code: "asc" },
+      }),
+      prisma.drawing.findMany({
+        include: {
+          bomItems: true,
+          workPackage: true,
+          project: {
+            select: { id: true, code: true, name: true, workType: true },
+          },
+        },
+      }),
+      prisma.materialRequest.findMany({
+        include: {
+          items: true,
+          workPackage: true,
+          productionOrders: true,
+          trips: {
+            include: {
+              receiving: true,
+            },
+          },
+          project: {
+            select: { id: true, code: true, name: true, workType: true },
+          },
+        },
+      }),
+      prisma.productionOrder.findMany({
+        select: {
+          id: true,
+          orderNo: true,
+          projectId: true,
+          itemCode: true,
+          itemName: true,
+          quantity: true,
+          unit: true,
+          status: true,
+          readyDate: true,
+        },
+      }),
+    ]);
+
+  // 2. Build Warehouse Inventory + Demand + Production Gap data
+  const inventoryData = await buildInventoryDashboardData({
+    drawings: allDrawings,
+    requests: allRequests,
+    productionOrders: allProductionOrders,
+    selectedProjectId,
   });
 
-  // 3. Fetch material requests with items
-  const requests = await prisma.materialRequest.findMany({
-    where: selectedProjectId ? { projectId: selectedProjectId } : undefined,
-    include: {
-      items: true,
-      workPackage: true,
-      productionOrders: true,
-      trips: {
-        include: {
-          receiving: true,
-        },
-      },
-      project: {
-        select: { id: true, code: true, name: true },
-      },
-    },
-  });
+  // 3. Scope drawings & requests for Tab 3 (BOM & Request tracking view)
+  const drawings = selectedProjectId
+    ? allDrawings.filter((d) => d.projectId === selectedProjectId)
+    : allDrawings;
+  const requests = selectedProjectId
+    ? allRequests.filter((r) => r.projectId === selectedProjectId)
+    : allRequests;
 
   const unapprovedDrawingsCount = drawings.filter(
     (d) => d.status !== "APPROVED"
   ).length;
 
-  // 4. Construct material rows
+  // 4. Construct legacy BOM material rows for Tab 3
   const materialRows: MaterialRowData[] = [];
   const processedRequestIds = new Set<string>();
 
-  // Process BOM items from approved drawings
   for (const d of drawings) {
     const isApproved = d.status === "APPROVED";
 
     for (const b of d.bomItems) {
       const required = Number(b.quantity) + Number(b.additionalQty || 0);
 
-      // Find linked requests
       const linkedRequests = requests.filter(
         (r) =>
           r.drawingId === d.id ||
@@ -99,7 +125,6 @@ export default async function MaterialsPage({ searchParams }: MaterialsPageProps
         const verified = Boolean(r.externalRef || r.confirmedAt);
         const shortage = verified ? Math.max(0, reqQty - allocated) : 0;
 
-        // Trips and receipts
         let assigned = 0;
         let shipped = 0;
         let received = 0;
@@ -119,7 +144,6 @@ export default async function MaterialsPage({ searchParams }: MaterialsPageProps
           }
         }
 
-        // Production orders
         const orders = r.productionOrders.map((po) => ({
           id: po.orderNo,
           qty: Number(po.quantity),
@@ -200,7 +224,10 @@ export default async function MaterialsPage({ searchParams }: MaterialsPageProps
       if (orderedTotal > 0) {
         flags.push("ordered");
       }
-      if (damagedTotal + missingTotal > 0 || (requestedTotal > required && isApproved)) {
+      if (
+        damagedTotal + missingTotal > 0 ||
+        (requestedTotal > required && isApproved)
+      ) {
         flags.push("issue");
       }
 
@@ -209,6 +236,7 @@ export default async function MaterialsPage({ searchParams }: MaterialsPageProps
         projectId: d.projectId,
         projectCode: d.project.code,
         projectName: d.project.name,
+        workType: inferWorkType(d.project.workType, b.itemCode),
         drawingId: d.code,
         drawingRev: d.revision,
         drawingApproved: isApproved,
@@ -239,7 +267,6 @@ export default async function MaterialsPage({ searchParams }: MaterialsPageProps
     }
   }
 
-  // Handle any requests not matched with BOM items
   for (const r of requests.filter((r) => !processedRequestIds.has(r.id))) {
     for (const item of r.items) {
       const reqQty = Number(item.quantity);
@@ -251,6 +278,7 @@ export default async function MaterialsPage({ searchParams }: MaterialsPageProps
         projectId: r.projectId,
         projectCode: r.project.code,
         projectName: r.project.name,
+        workType: inferWorkType(r.project.workType, item.itemCode),
         drawingId: r.drawingRev || "BOM-UNLINKED",
         drawingRev: "—",
         drawingApproved: false,
@@ -304,6 +332,9 @@ export default async function MaterialsPage({ searchParams }: MaterialsPageProps
     <MaterialsClientView
       allProjects={allProjects}
       selectedProjectId={selectedProjectId}
+      inventoryRows={inventoryData.inventoryRows}
+      stockMovements={inventoryData.stockMovements}
+      syncInfo={inventoryData.syncInfo}
       materialRows={materialRows}
       unapprovedDrawingsCount={unapprovedDrawingsCount}
     />

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, MapPin, Navigation } from "lucide-react";
 import {
+  distanceMeters,
   googleRouteUrl,
   redactGoogleKey,
   routeForTrip,
@@ -22,9 +23,10 @@ interface CompactRouteMapProps {
   originLabel?: string;
   destinationLabel?: string;
   gpsRoute?: TripGpsRoute | null;
-  height?: number;
+  height?: number | string;
   showDirectionsButton?: boolean;
   showStatusCaption?: boolean;
+  showDistanceBadge?: boolean;
   className?: string;
 }
 
@@ -36,6 +38,7 @@ export function CompactRouteMap({
   height = 172,
   showDirectionsButton = false,
   showStatusCaption = true,
+  showDistanceBadge = false,
   className = "",
 }: CompactRouteMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -47,6 +50,15 @@ export function CompactRouteMap({
 
   const path = useMemo(() => routeForTrip(gpsRoute), [gpsRoute]);
   const externalRouteHref = useMemo(() => googleRouteUrl(path), [path]);
+  const totalDistanceKm = useMemo(() => {
+    if (path.length < 2) return 0;
+    let total = 0;
+    for (let i = 1; i < path.length; i++) {
+      total += distanceMeters(path[i - 1], path[i]);
+    }
+    return Math.round((total / 1000) * 10) / 10;
+  }, [path]);
+  const isFullHeight = height === "100%";
 
   useEffect(() => {
     const unsubConfig = subscribeMapsConfig(() =>
@@ -67,6 +79,7 @@ export function CompactRouteMap({
     let googleMapInstance: any = null;
     let googlePolyline: any = null;
     let leafletMap: any = null;
+    let resizeObserver: ResizeObserver | null = null;
     const markers: Array<{ dispose: () => void }> = [];
 
     async function mount() {
@@ -114,6 +127,14 @@ export function CompactRouteMap({
           requestAnimationFrame(() => {
             if (!disposed) map.invalidateSize();
           });
+          if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+            resizeObserver = new ResizeObserver(() => {
+              if (!disposed && leafletMap) {
+                leafletMap.invalidateSize();
+              }
+            });
+            resizeObserver.observe(containerRef.current);
+          }
 
           setMapState("ready");
           setStatusMessage(
@@ -213,6 +234,10 @@ export function CompactRouteMap({
 
     return () => {
       disposed = true;
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
       markers.forEach((m) => m.dispose());
       if (leafletMap) {
         leafletMap.remove();
@@ -226,10 +251,12 @@ export function CompactRouteMap({
   }, [path, originLabel, destinationLabel, tripNo, gpsRoute?.mode, configVersion]);
 
   return (
-    <div className={className}>
+    <div className={`${isFullHeight ? "h-full flex flex-col min-h-0" : ""} ${className}`.trim()}>
       <div
-        className="relative rounded-[10px] overflow-hidden border border-[#DCE6F5] bg-gradient-to-br from-[#EAF1F6] to-[#E3F5E9]"
-        style={{ height }}
+        className={`relative rounded-[10px] overflow-hidden border border-[#DCE6F5] bg-gradient-to-br from-[#EAF1F6] to-[#E3F5E9] ${
+          isFullHeight ? "flex-1 min-h-[130px]" : ""
+        }`}
+        style={isFullHeight ? undefined : { height }}
       >
         <div
           ref={containerRef}
@@ -237,6 +264,12 @@ export function CompactRouteMap({
             mapState === "ready" ? "opacity-100" : "opacity-0 pointer-events-none"
           }`}
         />
+
+        {showDistanceBadge && totalDistanceKm > 0 && (
+          <div className="pointer-events-none absolute top-2 right-2 z-[450] rounded-full bg-white/95 backdrop-blur-sm border border-[#DCE6F5] px-2.5 py-0.5 text-[10px] font-semibold text-[#0F2B5C] shadow-sm">
+            ระยะทาง ~{totalDistanceKm.toLocaleString("th-TH")} กม.
+          </div>
+        )}
 
         {mapState !== "ready" && (
           <div className="relative z-10 h-full flex flex-col justify-center items-center gap-2.5 px-4 text-center text-xs text-[#6584AC]">

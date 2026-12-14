@@ -16,6 +16,7 @@ import {
 import { formatThaiDate, workTypeLabel, projectStatusLabel } from "@/lib/utils";
 import { canManageProjects, type ProjectForm, type WorkPackageItem } from "@/lib/project-form";
 import { parseSiteCoords } from "@/lib/maps/route-utils";
+import { getMenuConfigs } from "@/lib/settings-phase2-store";
 
 interface ProjectDetailPageProps {
   params: Promise<{ id: string }>;
@@ -87,9 +88,10 @@ export default async function ProjectDetailPage({
     getProjectDocuments(dbProject.id, session.user.id),
   ]);
 
-  const [photosData, historyData] = await Promise.all([
+  const [photosData, historyData, tabConfigs] = await Promise.all([
     getProjectPhotos(dbProject.id, documentsData),
     getProjectHistory(dbProject.id, session.user.id, documentsData.documents),
+    getMenuConfigs("PROJECT_TAB"),
   ]);
 
   const now = new Date();
@@ -297,6 +299,8 @@ export default async function ProjectDetailPage({
       historyData={historyData}
       initialTab={initialTab}
       canEdit={canManageProjects(session.user.role)}
+      tabConfigs={tabConfigs}
+      userRole={session.user.role}
     />
   );
 }

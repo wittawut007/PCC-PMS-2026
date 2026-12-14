@@ -48,6 +48,7 @@ import type { ProjectDocumentsData } from "@/lib/project-documents";
 import { StepProgressBar } from "@/components/common/StepProgressBar";
 import { ProjectSiteMap } from "@/components/maps/ProjectSiteMap";
 import { routeForTrip, type GeoPoint } from "@/lib/maps/route-utils";
+import type { MenuConfigItem } from "@/lib/settings-phase2-defaults";
 import "./project-detail.css";
 import "./project-kpi.css";
 
@@ -155,6 +156,8 @@ interface ProjectDetailClientViewProps {
   historyData: ProjectHistoryData;
   initialTab?: string;
   canEdit?: boolean;
+  tabConfigs?: MenuConfigItem[];
+  userRole?: string | null;
 }
 
 export function ProjectDetailClientView({
@@ -169,12 +172,13 @@ export function ProjectDetailClientView({
   historyData,
   initialTab = "overview",
   canEdit = false,
+  tabConfigs,
+  userRole,
 }: ProjectDetailClientViewProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<string>(initialTab);
 
-  // 11 Tabs definition matching website-demo exactly
-  const tabs = [
+  // 11 Tabs definition matching website-demo, customized via MenuConfig
+  const baseTabs = [
     { id: "overview", label: "ภาพรวม", icon: FolderKanban },
     { id: "planning", label: "แผนงาน", icon: ListTodo },
     { id: "calendar", label: "ปฏิทิน", icon: Calendar },
@@ -187,6 +191,28 @@ export function ProjectDetailClientView({
     { id: "photos", label: "รูปภาพโครงการ", icon: ImageIcon },
     { id: "history", label: "ประวัติการดำเนินงาน", icon: History },
   ];
+
+  const tabs = (() => {
+    if (!tabConfigs || tabConfigs.length === 0) return baseTabs;
+    const baseMap = new Map(baseTabs.map((t) => [t.id, t]));
+    const configured = tabConfigs
+      .filter((cfg) => cfg.isVisible)
+      .filter((cfg) => {
+        if (!userRole || cfg.allowedRoles.length === 0) return true;
+        return cfg.allowedRoles.includes(userRole as never);
+      })
+      .flatMap((cfg) => {
+        const base = baseMap.get(cfg.code);
+        if (!base) return [];
+        return [{ ...base, label: cfg.label || base.label }];
+      });
+    return configured.length > 0 ? configured : [baseTabs[0]];
+  })();
+
+  const resolvedInitialTab = tabs.some((t) => t.id === initialTab)
+    ? initialTab
+    : tabs[0]?.id || "overview";
+  const [activeTab, setActiveTab] = useState<string>(resolvedInitialTab);
 
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);

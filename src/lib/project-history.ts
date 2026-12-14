@@ -21,7 +21,7 @@ export async function getProjectHistory(projectId: string, userId: string, docum
     const data = log.data && typeof log.data === "object" && !Array.isArray(log.data) ? log.data as Record<string, unknown> : {};
     const decision = data.after && typeof data.after === "object" ? (data.after as Record<string, unknown>).decision : null;
     const kind = log.action === "QC_DECIDED" && decision === "REJECTED" ? "reject" : defaultKind;
-    return { id: `audit-${log.id}`, at: log.createdAt.toISOString(), category, action, kind, actionCode: log.action, title: String(data.title || data.filename || action), reference: String(data.reference || data.requestCode || log.entityId || ""), actor: log.user.name, actorId: log.userId, source: "audit", details: log.data };
+    return { id: `audit-${log.id}`, at: log.createdAt.toISOString(), category, action, kind, actionCode: log.action, title: String(data.title || data.filename || log.summary || action), reference: String(data.reference || data.requestCode || log.entityId || ""), actor: log.actorName || log.user?.name || "ระบบ", actorId: log.userId || "system", source: "audit", details: log.data };
   });
   // Older business records are references, never reconstructed edit/approval logs.
   const categoryMap: Record<string, string> = { drawings: "documents", general: "documents", contracts: "finance", finance: "finance", materials: "materials", production: "materials", transport: "transport", qc: "installation", ncr: "installation", installation: "installation", reports: "approval" };

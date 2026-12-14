@@ -7,6 +7,8 @@ import { revalidatePath } from "next/cache";
 import { RecordStatus, TaskStatus, WorkPackageStatus } from "@prisma/client";
 import { getProjectDocuments } from "@/lib/project-documents";
 import { getProjectPhotos } from "@/lib/project-photos";
+import { getInternalControlPolicy } from "@/lib/settings-phase2-store";
+import { recordActivityLog } from "@/lib/activity-log";
 
 // =============================================================================
 // 1. Budget & Cost Breakdown (SVG 27)
@@ -661,8 +663,32 @@ export async function processApprovalTaskAction(taskId: string, action: "APPROVE
   const task = await prisma.approvalTask.findUnique({ where: { id: taskId } });
   if (!task) throw new Error("ไม่พบรายการอนุมัตินี้");
 
-  // Segregation of Duties (GAP-01 / UAT-07): Do not allow self-approval
-  if (task.requestedBy && session.user.name && task.requestedBy.trim() === session.user.name.trim()) {
+  // Segregation of Duties (GAP-01 / UAT-07): Do not allow self-approval when enforceSod is enabled
+  const internalControls = await getInternalControlPolicy();
+  if (
+    internalControls.enforceSod &&
+    task.requestedBy &&
+    session.user.name &&
+    task.requestedBy.trim() === session.user.name.trim()
+  ) {
+    await recordActivityLog({
+      action: "SOD_VIOLATION_BLOCKED",
+      module: "PERMISSION",
+      actionKind: "SECURITY",
+      status: "DENIED",
+      severity: "SECURITY",
+      projectId: task.projectId,
+      entityType: "ApprovalTask",
+      entityId: task.id,
+      entityLabel: `${task.requestCode} · ${task.title}`,
+      userId: session.user.id,
+      actorName: session.user.name ?? null,
+      actorEmail: session.user.email ?? null,
+      actorRole: session.user.role ?? null,
+      summary: `บล็อกการอนุมัติรายการตนเอง (SoD): ${task.requestCode}`,
+      reason: "Segregation of Duties",
+      data: { requestCode: task.requestCode, action },
+    });
     throw new Error("ไม่อนุญาตให้อนุมัติรายการที่ตนเองเป็นผู้ยื่นขอ (Segregation of Duties)");
   }
 

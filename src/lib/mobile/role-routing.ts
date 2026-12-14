@@ -121,13 +121,17 @@ export function getMobileModuleFromPath(pathname: string): MobileModule | null {
   return null;
 }
 
-/**
- * Computes whether an authenticated user with `role` should be redirected from `pathname`.
- * Returns null if the navigation is permitted.
- */
+export interface DynamicRoleRoutingOverrides {
+  landingRoutes?: Record<string, string>;
+  mobileOnlyRoles?: string[];
+  mobileModuleRoles?: Partial<Record<MobileModule, string[]>>;
+}
+
+/** Computes whether an authenticated user with `role` should be redirected from `pathname`. */
 export function getRedirectForRoleAndPath(
   role: string | null | undefined,
-  pathname: string
+  pathname: string,
+  overrides?: DynamicRoleRoutingOverrides
 ): string | null {
   if (
     pathname.startsWith("/api") ||
@@ -137,28 +141,46 @@ export function getRedirectForRoleAndPath(
     return null;
   }
 
+  const landingRoute =
+    (role && overrides?.landingRoutes?.[role]) || getHomeRouteForRole(role);
+
   if (pathname === "/") {
-    return getHomeRouteForRole(role);
+    return landingRoute;
   }
 
   const mod = getMobileModuleFromPath(pathname);
 
+  const canAccessMod = (m: MobileModule) => {
+    const customList = overrides?.mobileModuleRoles?.[m];
+    if (customList) {
+      return Boolean(role && (customList.length === 0 || customList.includes(role)));
+    }
+    return canAccessMobileModule(role, m);
+  };
+
   if (role === "QC_INSPECTOR") {
     if (mod) {
-      return mod === "qc" ? null : "/m/qc";
+      return canAccessMod(mod) ? null : landingRoute;
+    }
+    if (overrides?.mobileOnlyRoles?.includes("QC_INSPECTOR")) {
+      return landingRoute;
     }
     return isQcDesktopRouteAllowed(pathname) ? null : "/installation";
   }
 
-  if (isMobileOnlyRole(role)) {
-    if (!mod || !canAccessMobileModule(role, mod)) {
-      return getHomeRouteForRole(role);
+  const mobileOnly = overrides?.mobileOnlyRoles
+    ? Boolean(role && overrides.mobileOnlyRoles.includes(role))
+    : isMobileOnlyRole(role);
+
+  if (mobileOnly) {
+    if (!mod || !canAccessMod(mod)) {
+      return landingRoute;
     }
     return null;
   }
 
-  if (mod && !canAccessMobileModule(role, mod)) {
-    return "/dashboard";
+  if (mod && !canAccessMod(mod)) {
+    return landingRoute.startsWith("/m/") ? "/dashboard" : landingRoute;
   }
 
   return null;

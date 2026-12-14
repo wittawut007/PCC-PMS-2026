@@ -53,6 +53,7 @@ import {
   ProjectDocumentExtractor,
   type ApplyExtractedSelection,
 } from "@/components/projects/ProjectDocumentExtractor";
+import type { ProjectWizardDefaults } from "@/lib/settings-phase2-defaults";
 import "./project-wizard.css";
 
 interface UserOption {
@@ -74,6 +75,9 @@ interface ProjectWizardClientProps {
   initialUsers: UserOption[];
   currentUserRole?: string | null;
   initialProject?: InitialProjectData;
+  wizardDefaults?: ProjectWizardDefaults;
+  contractTypeOptions?: string[];
+  paymentTermOptions?: string[];
 }
 
 const readinessLabels: Record<string, string> = {
@@ -135,9 +139,20 @@ const formatUserOptionLabel = (u: UserOption) => {
 export function ProjectWizardClient({
   initialUsers,
   initialProject,
+  wizardDefaults,
+  contractTypeOptions,
+  paymentTermOptions,
 }: ProjectWizardClientProps) {
   const router = useRouter();
   const isEdit = Boolean(initialProject);
+  const effectiveContractTypes =
+    contractTypeOptions && contractTypeOptions.length > 0
+      ? contractTypeOptions
+      : [...contractTypes];
+  const effectivePaymentTerms =
+    paymentTermOptions && paymentTermOptions.length > 0
+      ? paymentTermOptions
+      : [...paymentTermsList];
   const materialLinkedIds = new Set(initialProject?.materialLinkedIds ?? []);
 
   const [step, setStep] = useState<number>(0);
@@ -359,16 +374,20 @@ export function ProjectWizardClient({
                   },
                 ],
         }
-      : {
+      : (() => {
+    const defType = wizardDefaults?.defaultWorkType || "F";
+    const defCatalogItem = (packageCatalog[defType] || packageCatalog.F)[0];
+    const defReadiness = wizardDefaults?.defaultSiteReadiness || "ready";
+    return {
     name: "",
-    type: "F",
+    type: defType,
     client: "",
-    location: "นิคมอุตสาหกรรมบางปะอิน จ.พระนครศรีอยุธยา",
-    siteLat: "",
-    siteLng: "",
+    location: wizardDefaults?.defaultLocation ?? "นิคมอุตสาหกรรมบางปะอิน จ.พระนครศรีอยุธยา",
+    siteLat: wizardDefaults?.defaultSiteLat ?? "",
+    siteLng: wizardDefaults?.defaultSiteLng ?? "",
     contract: "",
-    contractType: "จัดหาพร้อมติดตั้ง (Turnkey)",
-    paymentTerms: "แบ่งจ่ายตามความก้าวหน้าที่ผ่าน QC",
+    contractType: wizardDefaults?.defaultContractType || "จัดหาพร้อมติดตั้ง (Turnkey)",
+    paymentTerms: wizardDefaults?.defaultPaymentTerms || "แบ่งจ่ายตามความก้าวหน้าที่ผ่าน QC",
     value: 4850000,
     budget: 3200000,
     start: "2026-10-01",
@@ -378,12 +397,12 @@ export function ProjectWizardClient({
     readiness: "พื้นที่ปรับระดับดินและลงแนวเสาเข็มพร้อมเข้าติดตั้ง",
     packages: [
       {
-        name: "ชุดงานเสารั้ว แผ่นรั้ว ทับหลัง",
+        name: `ชุดงาน${defaultPackageNames[defType] || "หลัก"}`,
         zone: "พื้นที่หลัก",
         target: 100,
-        unit: "เมตร",
+        unit: defCatalogItem[2][0] || "เมตร",
         weight: 100,
-        siteStatus: "ready",
+        siteStatus: defReadiness,
         scope: "",
         readyDate: "",
         readinessDetail: "",
@@ -391,14 +410,14 @@ export function ProjectWizardClient({
         quantities: [
           {
             id: "q-1",
-            kind: "fence",
-            name: "แนวรั้ว / พื้นที่รั้ว",
+            kind: defCatalogItem[0],
+            name: defCatalogItem[1],
             qty: 100,
-            unit: "เมตร",
+            unit: defCatalogItem[2][0] || "เมตร",
             primary: true,
           },
         ],
-        plan: defaultPlan(getTemplateForWorkType("F"), "2026-10-01").map((t) => ({
+        plan: defaultPlan(getTemplateForWorkType(defType), "2026-10-01").map((t) => ({
           code: t.code,
           title: t.title,
           type: t.type,
@@ -421,7 +440,8 @@ export function ProjectWizardClient({
       logistics: "",
       cost: "",
     },
-  }
+  };
+  })()
   );
 
   // Modals state for Step 2
@@ -980,12 +1000,14 @@ export function ProjectWizardClient({
               </div>
 
               {/* AI Document Upload & Drag-and-Drop Helper */}
-              <ProjectDocumentExtractor
-                currentForm={form}
-                isEdit={isEdit}
-                hasMaterialLinkedPackages={materialLinkedIds.size > 0}
-                onApply={handleApplyExtractedDocument}
-              />
+              {wizardDefaults?.enableAiExtraction !== false && (
+                <ProjectDocumentExtractor
+                  currentForm={form}
+                  isEdit={isEdit}
+                  hasMaterialLinkedPackages={materialLinkedIds.size > 0}
+                  onApply={handleApplyExtractedDocument}
+                />
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
@@ -1108,10 +1130,10 @@ export function ProjectWizardClient({
                     }}
                     options={[
                       ...(form.contractType &&
-                      !(contractTypes as readonly string[]).includes(form.contractType)
+                      !effectiveContractTypes.includes(form.contractType)
                         ? [{ value: form.contractType, label: form.contractType }]
                         : []),
-                      ...contractTypes.map((t) => ({ value: t, label: t })),
+                      ...effectiveContractTypes.map((t) => ({ value: t, label: t })),
                     ]}
                     placeholder="เลือกประเภทสัญญา"
                   />
@@ -1358,10 +1380,10 @@ export function ProjectWizardClient({
                     options={[
                       { value: "", label: "เลือกเงื่อนไขการชำระเงิน" },
                       ...(form.paymentTerms &&
-                      !(paymentTermsList as readonly string[]).includes(form.paymentTerms)
+                      !effectivePaymentTerms.includes(form.paymentTerms)
                         ? [{ value: form.paymentTerms, label: form.paymentTerms }]
                         : []),
-                      ...paymentTermsList.map((pt) => ({ value: pt, label: pt })),
+                      ...effectivePaymentTerms.map((pt) => ({ value: pt, label: pt })),
                     ]}
                     placeholder="เลือกเงื่อนไขการชำระเงิน"
                   />

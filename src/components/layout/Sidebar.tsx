@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { cn, getRoleAbbr, getRoleFullTitle } from "@/lib/utils";
-import { canPreviewAllMobileModules, getDesktopHomeForRole } from "@/lib/mobile/role-routing";
+import { getDesktopHomeForRole } from "@/lib/mobile/role-routing";
 import { useNotification, MobileNotificationPopup } from "@/components/common/MobileNotification";
 import {
   Home,
@@ -22,7 +22,15 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Factory,
+  Layers,
+  FileText,
+  Wrench,
 } from "lucide-react";
+import type {
+  MenuConfigItem,
+  RoleRoutingSettings,
+} from "@/lib/settings-phase2-defaults";
 
 // Custom icon for "งบประมาณ / ต้นทุน" matching reference design
 function MoneyIcon({ className, strokeWidth = 1.75 }: { className?: string; strokeWidth?: number }) {
@@ -129,6 +137,28 @@ const navItems = [
   },
 ];
 
+const ICON_MAP: Record<
+  string,
+  React.ComponentType<{ className?: string; strokeWidth?: number }>
+> = {
+  Home,
+  Folder,
+  Plus,
+  Calendar,
+  Box,
+  Factory,
+  Truck,
+  ShieldCheck,
+  Money: MoneyIcon,
+  BarChart3,
+  User,
+  Check,
+  Bell,
+  Layers,
+  FileText,
+  Wrench,
+};
+
 interface SidebarProps {
   user?: {
     name?: string | null;
@@ -136,9 +166,22 @@ interface SidebarProps {
     role?: string | null;
     image?: string | null;
   };
+  branding?: {
+    systemName?: string;
+    tagline?: string;
+    logoUrl?: string;
+  };
+  navConfig?: MenuConfigItem[];
+  mobileModules?: MenuConfigItem[];
+  roleRouting?: RoleRoutingSettings;
 }
 
-export function Sidebar({ user }: SidebarProps = {}) {
+export function Sidebar({
+  user,
+  branding,
+  navConfig,
+  roleRouting,
+}: SidebarProps = {}) {
   const pathname = usePathname();
   const isSettingsActive = pathname.startsWith("/settings");
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -152,10 +195,32 @@ export function Sidebar({ user }: SidebarProps = {}) {
     "/projects",
     "/reports",
   ]);
-  const visibleNavItems = isQcInspector
-    ? navItems.filter((item) => QC_VISIBLE_NAV.has(item.href))
-    : navItems;
-  const homeHref = getDesktopHomeForRole(user?.role);
+
+  const resolvedNavItems =
+    navConfig && navConfig.length > 0
+      ? navConfig
+          .filter((item) => item.isVisible && item.href)
+          .filter((item) => {
+            if (!user?.role) return true;
+            if (item.allowedRoles.length === 0) return true;
+            return item.allowedRoles.includes(user.role as never);
+          })
+          .map((item) => ({
+            label: item.label,
+            href: item.href as string,
+            icon: (item.icon && ICON_MAP[item.icon]) || Folder,
+          }))
+      : isQcInspector
+        ? navItems.filter((item) => QC_VISIBLE_NAV.has(item.href))
+        : navItems;
+
+  const visibleNavItems = resolvedNavItems;
+  const configuredHome =
+    user?.role && roleRouting?.landingRoutes?.[user.role];
+  const homeHref =
+    configuredHome && !configuredHome.startsWith("/m/")
+      ? configuredHome
+      : getDesktopHomeForRole(user?.role);
 
   const handleBellClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -209,28 +274,36 @@ export function Sidebar({ user }: SidebarProps = {}) {
         )}
       >
         <Link href={homeHref} className="flex items-center gap-3 group overflow-hidden">
-          <div className="w-[46px] h-[46px] flex-shrink-0 flex items-center justify-center">
-            <svg
-              viewBox="20 10 50 55"
-              className="w-[46px] h-[46px]"
-              fill="none"
-              stroke="#1673FF"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M29 47V32l22-14" />
-              <path d="M40 55V38l17-11" />
-              <path d="M51 58V46l11-7" />
-            </svg>
-          </div>
+          {branding?.logoUrl?.trim() ? (
+            <img
+              src={branding.logoUrl.trim()}
+              alt={branding.systemName || "PCC"}
+              className="w-[44px] h-[44px] rounded-lg object-contain flex-shrink-0"
+            />
+          ) : (
+            <div className="w-[46px] h-[46px] flex-shrink-0 flex items-center justify-center">
+              <svg
+                viewBox="20 10 50 55"
+                className="w-[46px] h-[46px]"
+                fill="none"
+                stroke="#1673FF"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M29 47V32l22-14" />
+                <path d="M40 55V38l17-11" />
+                <path d="M51 58V46l11-7" />
+              </svg>
+            </div>
+          )}
           {!isCollapsed && (
             <div className="whitespace-nowrap">
               <div className="text-[#0D255B] font-extrabold text-[26px] tracking-tight leading-none">
-                PCC
+                {branding?.systemName || "PCC"}
               </div>
               <div className="text-[#596780] font-bold text-[8.5px] tracking-[0.14em] mt-1.5 leading-none uppercase">
-                PROJECT MANAGEMENT
+                {branding?.tagline || "PROJECT MANAGEMENT"}
               </div>
             </div>
           )}
@@ -303,56 +376,8 @@ export function Sidebar({ user }: SidebarProps = {}) {
         })}
       </nav>
 
-      {/* Bottom Area: Mobile Preview (for PM/Admin/Exec), Settings & Account Section */}
+      {/* Bottom Area: Settings & Account Section */}
       <div className={cn("pb-4 pt-2 bg-transparent", isCollapsed ? "px-2" : "px-3")}>
-        {isQcInspector && !isCollapsed && (
-          <div className="mb-2.5 px-2.5 py-2 rounded-xl bg-white/80 border border-[#C8EBDE]">
-            <div className="text-[10px] font-bold text-[#087E68] tracking-wider uppercase mb-1.5">
-              มุมมองมือถือ (QC Mobile)
-            </div>
-            <Link
-              href="/m/qc"
-              className="block w-full text-center py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-[#EAF8F3] text-[#087E68] hover:bg-[#D5F2E8] transition-colors"
-            >
-              เปิดหน้าจอมือถือ QC
-            </Link>
-          </div>
-        )}
-
-        {canPreviewAllMobileModules(user?.role) && !isCollapsed && (
-          <div className="mb-2.5 px-2.5 py-2 rounded-xl bg-white/80 border border-[#DCE7F7]">
-            <div className="text-[10px] font-bold text-[#596780] tracking-wider uppercase mb-1.5">
-              มุมมองมือถือ (Mobile)
-            </div>
-            <div className="grid grid-cols-2 gap-1">
-              <Link
-                href="/m/site"
-                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#EDF4FF] text-[#075DD8] hover:bg-[#DCEBFF] transition-colors"
-              >
-                หน้างาน
-              </Link>
-              <Link
-                href="/m/qc"
-                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#EAF8F3] text-[#087E68] hover:bg-[#D5F2E8] transition-colors"
-              >
-                QC
-              </Link>
-              <Link
-                href="/m/transport"
-                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#FFF4E8] text-[#C2510A] hover:bg-[#FFE6CC] transition-colors"
-              >
-                ขนส่ง
-              </Link>
-              <Link
-                href="/m/owner"
-                className="text-center py-1 px-1.5 rounded-lg text-[11px] font-semibold bg-[#F4EEFF] text-[#6D28D9] hover:bg-[#E9DDFF] transition-colors"
-              >
-                เจ้าของ
-              </Link>
-            </div>
-          </div>
-        )}
-
         {/* Settings Navigation Link (hidden for QC Inspector) */}
         {!isQcInspector && (
           <Link

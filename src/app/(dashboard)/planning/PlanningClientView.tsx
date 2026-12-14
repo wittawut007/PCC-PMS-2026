@@ -17,6 +17,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import Link from "next/link";
+import { WaveKpiCard } from "@/components/common/WaveKpiCard";
 
 interface PlanningClientViewProps {
   projects: { id: string; code: string; name: string; workType: string }[];
@@ -134,53 +135,45 @@ export function PlanningClientView({
             </div>
           </div>
         </div>
+      </div>
 
-        {/* 4 Summary Stat Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-5 border-t border-[#E4EAF4]">
-          <div className="bg-[#F8FAFD] rounded-xl p-3.5 border border-[#EDF2F9]">
-            <div className="flex items-center justify-between text-[#596780] text-xs">
-              <span>กิจกรรมทั้งหมด</span>
-              <ListTodo className="w-4 h-4 text-[#075DD8]" />
-            </div>
-            <div className="text-xl font-extrabold text-[#0D255B] mt-1">
-              {totalTasks} <span className="text-xs font-normal text-gray-500">Tasks</span>
-            </div>
-            <div className="text-[10px] text-gray-400 mt-0.5">ใน {currentProject.packages.length} ชุดงาน WBS</div>
-          </div>
+      {/* 4 Summary Stat KPI Cards with Wave Pattern */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <WaveKpiCard
+          label="กิจกรรมทั้งหมด"
+          value={totalTasks}
+          unit="Tasks"
+          subtitle={`ใน ${currentProject.packages.length} ชุดงาน WBS`}
+          tone="blue"
+          icon={<ListTodo className="w-5 h-5" />}
+        />
 
-          <div className="bg-[#F8FAFD] rounded-xl p-3.5 border border-[#EDF2F9]">
-            <div className="flex items-center justify-between text-[#596780] text-xs">
-              <span>เสร็จสิ้นแล้ว</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="text-xl font-extrabold text-emerald-600 mt-1">
-              {completedTasks} <span className="text-xs font-normal text-gray-500">Tasks</span>
-            </div>
-            <div className="text-[10px] text-emerald-700 font-medium mt-0.5">{overallPercent}% ของงานทั้งหมด</div>
-          </div>
+        <WaveKpiCard
+          label="เสร็จสิ้นแล้ว"
+          value={completedTasks}
+          unit="Tasks"
+          subtitle={`${overallPercent}% ของงานทั้งหมด`}
+          tone="green"
+          icon={<CheckCircle2 className="w-5 h-5" />}
+        />
 
-          <div className="bg-[#F8FAFD] rounded-xl p-3.5 border border-[#EDF2F9]">
-            <div className="flex items-center justify-between text-[#596780] text-xs">
-              <span>กำลังดำเนินการ</span>
-              <Clock className="w-4 h-4 text-[#075DD8]" />
-            </div>
-            <div className="text-xl font-extrabold text-[#075DD8] mt-1">
-              {inProgressTasks} <span className="text-xs font-normal text-gray-500">Tasks</span>
-            </div>
-            <div className="text-[10px] text-gray-400 mt-0.5">ตามกำหนดการดำเนินงาน</div>
-          </div>
+        <WaveKpiCard
+          label="กำลังดำเนินการ"
+          value={inProgressTasks}
+          unit="Tasks"
+          subtitle="ตามกำหนดการดำเนินงาน"
+          tone="purple"
+          icon={<Clock className="w-5 h-5" />}
+        />
 
-          <div className="bg-[#F8FAFD] rounded-xl p-3.5 border border-[#EDF2F9]">
-            <div className="flex items-center justify-between text-[#596780] text-xs">
-              <span>จุดอนุมัติ Gate</span>
-              <ShieldCheck className="w-4 h-4 text-amber-600" />
-            </div>
-            <div className="text-xl font-extrabold text-amber-600 mt-1">
-              {milestoneCount} <span className="text-xs font-normal text-gray-500">Gates</span>
-            </div>
-            <div className="text-[10px] text-gray-400 mt-0.5">ควบคุมคุณภาพมาตรฐาน</div>
-          </div>
-        </div>
+        <WaveKpiCard
+          label="จุดอนุมัติ Gate"
+          value={milestoneCount}
+          unit="Gates"
+          subtitle="ควบคุมคุณภาพมาตรฐาน"
+          tone="orange"
+          icon={<ShieldCheck className="w-5 h-5" />}
+        />
       </div>
 
       {/* Main View Tabs (Gantt, Calendar, Table) */}

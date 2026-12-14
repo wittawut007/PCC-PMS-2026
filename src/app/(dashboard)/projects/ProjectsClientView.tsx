@@ -36,6 +36,12 @@ import "./projects-dashboard.css";
 import { CallyDatePicker } from "@/components/common/CallyDatePicker";
 import { canManageProjects } from "@/lib/project-form";
 import { deleteProjectAction } from "@/app/actions/project";
+import {
+  ProjectStatusDonut,
+  ProgressDualGauge,
+  BudgetUtilizationRing,
+  SegmentedProportionBar,
+} from "@/components/dashboard/InfographicCharts";
 
 export interface ProjectItem {
   id: string;
@@ -88,6 +94,13 @@ const workTypeNames: Record<string, string> = {
   RW: "งานกำแพงกันดิน",
   RWF: "งานกำแพงกันดิน เสารั้ว แผ่นรั้ว ทับหลัง",
   PT: "งานพื้นโพสเทนชั่น",
+};
+
+const workTypeBadgeClass: Record<string, string> = {
+  F: "badge purple",
+  RW: "badge green",
+  RWF: "badge blue",
+  PT: "badge orange",
 };
 
 const statusLabels: Record<string, string> = {
@@ -187,6 +200,7 @@ export function ProjectsClientView({
   const [endDate, setEndDate] = useState("");
   const [selectedFocus, setSelectedFocus] = useState("");
   const [financeId, setFinanceId] = useState("");
+  const [hoveredStatusIdx, setHoveredStatusIdx] = useState<number | null>(null);
 
   // Popovers & Sort State
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -372,40 +386,37 @@ export function ProjectsClientView({
     0
   );
 
-  // Status donut chart distribution
+  // Status donut chart distribution (matching Home Dashboard)
   const statusSlices = useMemo(() => {
-    const statuses = [
-      { key: "draft", label: "เริ่มโครงการ", color: "#63a6ff" },
-      { key: "active", label: "กำลังดำเนินงาน", color: "#2cbf91" },
-      { key: "pending", label: "รออนุมัติ", color: "#ffaf56" },
-      { key: "closed", label: "เสร็จสิ้น", color: "#9680ff" },
-    ];
-    return statuses.map((st) => {
-      const count = visibleProjects.filter((p) => p.status === st.key).length;
-      return {
-        ...st,
-        count,
-        pct: visibleProjects.length
-          ? Math.round((count / visibleProjects.length) * 100)
-          : 0,
-      };
-    });
-  }, [visibleProjects]);
+    let active = 0;
+    let waiting = 0;
+    let late = 0;
+    let closed = 0;
 
-  // Conic gradient string for the donut chart
-  const donutGradient = useMemo(() => {
-    if (!visibleProjects.length) return "#edf2f9 0% 100%";
-    let cur = 0;
-    const parts: string[] = [];
-    statusSlices.forEach((slice) => {
-      if (slice.count > 0) {
-        const start = cur;
-        cur += (slice.count / visibleProjects.length) * 100;
-        parts.push(`${slice.color} ${start}% ${cur}%`);
+    for (const p of visibleProjects) {
+      if (p.status === "closed") {
+        closed++;
+      } else if (p.isLate) {
+        late++;
+      } else if (p.status === "active") {
+        active++;
+      } else {
+        waiting++;
       }
-    });
-    return parts.length ? parts.join(", ") : "#edf2f9 0% 100%";
-  }, [visibleProjects.length, statusSlices]);
+    }
+
+    const total = visibleProjects.length;
+    const rows = [
+      { key: "active", label: "กำลังดำเนินงาน", count: active, color: "#16B77B" },
+      { key: "waiting", label: "รอเริ่ม / รออนุมัติ", count: waiting, color: "#F7A63C" },
+      { key: "late", label: "ล่าช้า", count: late, color: "#F34B63" },
+      { key: "closed", label: "เสร็จสิ้น", count: closed, color: "#8F73EB" },
+    ];
+    return rows.map((st) => ({
+      ...st,
+      pct: total ? Math.round((st.count / total) * 100) : 0,
+    }));
+  }, [visibleProjects]);
 
   // Finance / Progress Widget target projects
   const financeProjects = useMemo(() => {
@@ -416,13 +427,19 @@ export function ProjectsClientView({
   }, [financeId, visibleProjects]);
 
   const financeBudget = financeProjects.reduce(
-    (sum, p) => sum + (p.budget || 3200000),
+    (sum, p) => sum + (p.budget || 0),
     0
   );
   const financeCost = financeProjects.reduce(
     (sum, p) => sum + (p.actualCost || 0),
     0
   );
+  const financeValue = financeProjects.reduce(
+    (sum, p) => sum + (p.baseValue || 0),
+    0
+  );
+  const financeRemaining = financeBudget - financeCost;
+  const isOverBudget = financeRemaining < 0;
   const financeUsagePct = financeBudget
     ? Math.round((financeCost / financeBudget) * 100)
     : 0;
@@ -432,12 +449,54 @@ export function ProjectsClientView({
           financeProjects.length
       )
     : 0;
+  const avgQcPct = financeProjects.length
+    ? Math.round(
+        financeProjects.reduce((sum, p) => sum + p.qcPct, 0) /
+          financeProjects.length
+      )
+    : 0;
   const avgMaterialPct = financeProjects.length
     ? (
         financeProjects.reduce((sum, p) => sum + p.materialPct, 0) /
         financeProjects.length
       ).toFixed(1)
     : "0";
+
+  const financeBars = useMemo(() => {
+    const maxAmt = Math.max(
+      financeValue,
+      financeBudget,
+      financeCost,
+      Math.abs(financeRemaining),
+      1
+    );
+    return [
+      {
+        label: "มูลค่าสัญญารวม",
+        display: formatMoneyShort(financeValue),
+        pct: Math.max(financeValue > 0 ? 8 : 0, Math.round((financeValue / maxAmt) * 100)),
+        color: "#64748B",
+      },
+      {
+        label: "งบอนุมัติ",
+        display: formatMoneyShort(financeBudget),
+        pct: Math.max(financeBudget > 0 ? 8 : 0, Math.round((financeBudget / maxAmt) * 100)),
+        color: "#1675FF",
+      },
+      {
+        label: "ต้นทุนจริง",
+        display: formatMoneyShort(financeCost),
+        pct: Math.max(financeCost > 0 ? 8 : 0, Math.round((financeCost / maxAmt) * 100)),
+        color: "#F7A63C",
+      },
+      {
+        label: "เบิกจ่ายคลังเฉลี่ย",
+        display: `${avgMaterialPct}%`,
+        pct: Math.min(100, Math.max(Number(avgMaterialPct) > 0 ? 6 : 0, Number(avgMaterialPct))),
+        color: "#16B77B",
+      },
+    ];
+  }, [financeValue, financeBudget, financeCost, financeRemaining, avgMaterialPct]);
 
   // Attention summary counts across base projects
   const attentionStats = useMemo(() => {
@@ -1109,7 +1168,7 @@ export function ProjectsClientView({
 
                     {/* Work Type */}
                     <td data-label="ประเภทงาน">
-                      <span className="badge blue">
+                      <span className={workTypeBadgeClass[p.workType] || "badge"}>
                         {workTypeNames[p.workType] || p.workType}
                       </span>
                     </td>
@@ -1120,12 +1179,34 @@ export function ProjectsClientView({
                     </td>
 
                     {/* Progress */}
-                    <td data-label="ความคืบหน้า">
-                      <b>{p.donePct}%</b>
-                      <div className="pd-meter">
-                        <i style={{ width: `${p.donePct}%` }} />
+                    <td data-label="ความคืบหน้า" className="pd-progress-cell">
+                      <div className="pd-dual-progress">
+                        <div className="pd-prog-item">
+                          <div className="pd-prog-meta">
+                            <span className="pd-prog-label">
+                              <i className="dot green" />
+                              ทำแล้ว
+                            </span>
+                            <b className="pd-prog-val green">{p.donePct}%</b>
+                          </div>
+                          <div className="pd-meter green">
+                            <i style={{ width: `${Math.min(100, Math.max(0, p.donePct))}%` }} />
+                          </div>
+                        </div>
+
+                        <div className="pd-prog-item">
+                          <div className="pd-prog-meta">
+                            <span className="pd-prog-label">
+                              <i className="dot purple" />
+                              ผ่าน QC
+                            </span>
+                            <b className="pd-prog-val purple">{p.qcPct}%</b>
+                          </div>
+                          <div className="pd-meter purple">
+                            <i style={{ width: `${Math.min(100, Math.max(0, p.qcPct))}%` }} />
+                          </div>
+                        </div>
                       </div>
-                      <small>ผ่าน QC {p.qcPct}%</small>
                     </td>
 
                     {/* Budget */}
@@ -1261,9 +1342,9 @@ export function ProjectsClientView({
         </div>
       </section>
 
-      {/* Summary Grid (3 Cards) matching website-demo */}
+      {/* Summary Grid (3 Cards) aligned with Home Dashboard Infographics */}
       <div className="pd-summary-grid">
-        {/* Card 1: สถานะโครงการ (Donut) */}
+        {/* Card 1: สถานะโครงการ (SVG Donut + Bar Legend) */}
         <div className="card">
           <div className="card-head">
             <h2>
@@ -1273,35 +1354,40 @@ export function ProjectsClientView({
           </div>
           <p className="pd-caption">สัดส่วนโครงการตามสถานะในรายการที่แสดง</p>
           <div className="pd-status-body">
-            <div
-              className="pd-donut"
-              style={{
-                background: `conic-gradient(${donutGradient})`,
-              }}
-              role="img"
-              aria-label={statusSlices
-                .map((r) => `${r.label} ${r.count} โครงการ`)
-                .join(", ")}
-            >
-              <div>
-                <strong>{visibleProjects.length}</strong>
-                <small>โครงการ</small>
-              </div>
-            </div>
+            <ProjectStatusDonut
+              total={visibleProjects.length}
+              segments={statusSlices}
+              hoveredIndex={hoveredStatusIdx}
+              onHover={setHoveredStatusIdx}
+            />
+
             <div className="pd-status-legend">
-              {statusSlices.map((r) => (
-                <div key={r.key}>
-                  <i style={{ background: r.color }} />
-                  <span>{r.label}</span>
-                  <b>{r.count}</b>
-                  <small>{r.pct}%</small>
-                </div>
-              ))}
+              {statusSlices.map((r, idx) => {
+                const isActive = hoveredStatusIdx === idx;
+                return (
+                  <div
+                    key={r.key}
+                    className={`pd-legend-row ${isActive ? "is-highlighted" : ""}`}
+                    onMouseEnter={() => setHoveredStatusIdx(idx)}
+                    onMouseLeave={() => setHoveredStatusIdx(null)}
+                  >
+                    <div className="pd-legend-top">
+                      <i style={{ background: r.color }} />
+                      <span className="pd-legend-label">{r.label}</span>
+                      <b>{r.count}</b>
+                      <small>({r.pct}%)</small>
+                    </div>
+                    <div className="pd-legend-bar">
+                      <span style={{ width: `${r.pct}%`, background: r.color }} />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Card 2: งบประมาณและความคืบหน้า */}
+        {/* Card 2: งบประมาณและความคืบหน้า (Ring + Dual Gauge + Comparative Bars) */}
         <div className="card">
           <div className="card-head">
             <h2>
@@ -1326,68 +1412,114 @@ export function ProjectsClientView({
             ข้อมูลปัจจุบันจากโครงการที่แสดง ไม่รวมค่าคาดการณ์
           </p>
 
-          <div id="pd-finance-body">
-            {/* Stat 1: Budget */}
-            <div className="pd-finance-stat">
-              <div>
-                <b>งบประมาณรวม</b>
-                <strong>{formatMoneyShort(financeBudget)}</strong>
-              </div>
-              <div className="pd-meter">
-                <i style={{ width: `${Math.min(100, financeUsagePct)}%` }} />
-              </div>
-              <small>
-                ใช้ไป {formatMoneyShort(financeCost)} ({financeUsagePct}%)
-              </small>
-            </div>
-
-            {/* Stat 2: Progress */}
-            <div className="pd-finance-stat">
-              <div>
-                <b>ความก้าวหน้าเฉลี่ย</b>
-                <strong className="green">{avgDonePct}%</strong>
-              </div>
-              <div className="pd-meter green">
-                <i style={{ width: `${Math.min(100, avgDonePct)}%` }} />
-              </div>
-              <small>เฉลี่ยจาก {financeProjects.length} โครงการ</small>
-            </div>
-
-            {/* Stat 3: Warehouse Material */}
-            <div className="pd-finance-stat">
-              <div>
-                <b>การเบิกจ่ายคลังเฉลี่ย</b>
-                <strong className="purple">{avgMaterialPct}%</strong>
-              </div>
-              <div className="pd-meter purple">
-                <i
-                  style={{
-                    width: `${Math.min(100, Number(avgMaterialPct))}%`,
-                  }}
+          <div id="pd-finance-body" className="pd-finance-infographic">
+            <div className="pd-infographic-pair">
+              <div className="pd-budget-mini">
+                <div className="pd-budget-mini-head">
+                  <small>งบประมาณรวม</small>
+                  <strong>{formatMoneyShort(financeBudget)}</strong>
+                </div>
+                <BudgetUtilizationRing
+                  usedPct={financeUsagePct}
+                  isOverBudget={isOverBudget}
                 />
+                <small className="pd-budget-mini-sub">
+                  ใช้ไป {formatMoneyShort(financeCost)}
+                </small>
               </div>
-              <small>
-                ยอดจัดสรรเทียบ BOM แยกหน่วย แล้วเฉลี่ยรายโครงการ
-              </small>
+
+              <div className="pd-gauge-mini">
+                <ProgressDualGauge qcPct={avgQcPct} donePct={avgDonePct} />
+              </div>
+            </div>
+
+            <div className="pd-finance-bars">
+              {financeBars.map((bar) => (
+                <div key={bar.label} className="pd-fbar-row">
+                  <div className="pd-fbar-meta">
+                    <span>{bar.label}</span>
+                    <b>{bar.display}</b>
+                  </div>
+                  <div className="pd-fbar-track">
+                    <i style={{ width: `${bar.pct}%`, backgroundColor: bar.color }} />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Card 3: การดำเนินการที่ต้องติดตาม */}
+        {/* Card 3: การดำเนินการที่ต้องติดตาม (Segmented Bar + Tinted Action Rows) */}
         <div className="card">
           <div className="card-head">
             <h2>
               <FileText className="icon" />
               <span>การดำเนินการที่ต้องติดตาม</span>
             </h2>
+            <span className="pd-attention-head-badge">
+              {attentionStats.reduce((sum, item) => sum + item.count, 0)} เรื่อง
+            </span>
           </div>
           <p className="pd-caption">
             คลิกเพื่อกรองโครงการที่เกี่ยวข้องในรายการโครงการ
           </p>
 
+          <div className="mb-2.5">
+            <SegmentedProportionBar
+              segments={[
+                {
+                  key: "red",
+                  label: "เร่งด่วน / NCR / ใกล้กำหนด",
+                  value: attentionStats
+                    .filter((i) => i.tone === "red")
+                    .reduce((s, i) => s + i.count, 0),
+                  color: "#F34B63",
+                },
+                {
+                  key: "orange",
+                  label: "รอดำเนินการ",
+                  value: attentionStats
+                    .filter((i) => i.tone === "orange")
+                    .reduce((s, i) => s + i.count, 0),
+                  color: "#F7A63C",
+                },
+                {
+                  key: "blue",
+                  label: "รอตรวจ QC",
+                  value: attentionStats
+                    .filter((i) => i.tone === "blue")
+                    .reduce((s, i) => s + i.count, 0),
+                  color: "#1675FF",
+                },
+                {
+                  key: "green",
+                  label: "ขนส่ง",
+                  value: attentionStats
+                    .filter((i) => i.tone === "green")
+                    .reduce((s, i) => s + i.count, 0),
+                  color: "#16B77B",
+                },
+              ]}
+            />
+          </div>
+
           <div className="pd-attention">
             {attentionStats.map((item) => {
               const isSelected = selectedFocus === item.key;
+              const ItemIcon =
+                item.key === "transport"
+                  ? Truck
+                  : item.key === "materials"
+                    ? Box
+                    : item.key === "qc"
+                      ? ShieldCheck
+                      : item.key === "due"
+                        ? Clock
+                        : item.key === "ncr"
+                          ? AlertTriangle
+                          : item.key === "tasks"
+                            ? Calendar
+                            : FileText;
               return (
                 <button
                   key={item.key}
@@ -1399,11 +1531,11 @@ export function ProjectsClientView({
                   className={item.tone}
                   aria-pressed={isSelected}
                 >
-                  <span>
-                    <FileText className="icon" />
+                  <span className="pd-att-icon">
+                    <ItemIcon className="icon" />
                   </span>
                   <b>{item.label}</b>
-                  <em>{item.count}</em>
+                  <em className={item.count === 0 ? "is-zero" : ""}>{item.count}</em>
                   <ChevronRight className="icon" />
                 </button>
               );

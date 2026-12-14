@@ -2,7 +2,8 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { budgetBelongsToProject } from "@/lib/project-finance";
-import { parseTripGpsRoute } from "@/lib/maps/route-utils";
+import { parseSiteCoords, parseTripGpsRoute } from "@/lib/maps/route-utils";
+import type { CalendarDashboardEvent } from "@/components/dashboard/DashboardMiniCalendar";
 import {
   DashboardClientView,
   ProjectDashboardItem,
@@ -39,6 +40,10 @@ function mapAuditActivity(log: {
     kind = "trip";
     href = "/transport";
     if (!customTitle) title = "อัปเดตเที่ยวขนส่ง";
+  } else if (log.action.includes("PRODUCTION")) {
+    kind = "material";
+    href = "/production";
+    if (!customTitle) title = "อัปเดตติดตามการผลิต";
   } else if (log.action.includes("MATERIAL") || log.action.includes("DISPATCH")) {
     kind = "material";
     href = "/materials";
@@ -55,6 +60,27 @@ function mapAuditActivity(log: {
     kind = "project";
     href = log.projectId ? `/projects/${log.projectId}` : "/projects";
     if (!customTitle) title = "อัปเดตข้อมูลโครงการ";
+  } else if (log.action.includes("LOGIN")) {
+    kind = "activity";
+    href = "/settings";
+    if (!customTitle) title = "เข้าสู่ระบบสำเร็จ";
+  } else if (
+    log.action.includes("STORAGE") ||
+    log.action.includes("NUMBERING") ||
+    log.action.includes("SECURITY") ||
+    log.action.includes("SETTING") ||
+    log.action.includes("POLICY") ||
+    log.action.includes("MENU") ||
+    log.action.includes("WORKFLOW") ||
+    log.action.includes("BACKUP")
+  ) {
+    kind = "activity";
+    href = "/settings";
+    if (!customTitle) title = "ปรับปรุงการตั้งค่าระบบ";
+  } else if (log.action.includes("USER") || log.action.includes("ROLE")) {
+    kind = "activity";
+    href = "/settings";
+    if (!customTitle) title = "จัดการผู้ใช้งานและสิทธิ์";
   }
 
   const createdAt = log.createdAt.toLocaleString("th-TH", {
@@ -177,6 +203,8 @@ export default async function DashboardPage() {
       budget,
       value: baseValue,
       cost: actualCost,
+      siteAddress: p.siteAddress || "",
+      siteCoords: parseSiteCoords(p.formDetails),
       progress: {
         done: donePct,
         qc: qcPct,
@@ -224,12 +252,23 @@ export default async function DashboardPage() {
     else materialPending++;
   }
 
-  const unitLines = Array.from(unitMap.entries())
+  const unitSummaries = Array.from(unitMap.entries())
     .slice(0, 3)
-    .map(
-      ([unit, vals]) =>
-        `ต้องใช้ ${Math.round(vals.needed).toLocaleString("th-TH")} ${unit} · คลังยืนยัน ${Math.round(vals.confirmed).toLocaleString("th-TH")} ${unit}`
-    );
+    .map(([unit, vals]) => {
+      const needed = Math.round(vals.needed);
+      const confirmed = Math.round(vals.confirmed);
+      return {
+        unit,
+        needed,
+        confirmed,
+        pct: needed > 0 ? Math.min(100, Math.round((confirmed / needed) * 100)) : 0,
+      };
+    });
+
+  const unitLines = unitSummaries.map(
+    (u) =>
+      `ต้องใช้ ${u.needed.toLocaleString("th-TH")} ${u.unit} · คลังยืนยัน ${u.confirmed.toLocaleString("th-TH")} ${u.unit}`
+  );
 
   // Start & end of current Bangkok week (Mon..Sun)
   const dayOfWeek = new Date(`${todayStr}T00:00:00+07:00`).getDay();
@@ -263,6 +302,58 @@ export default async function DashboardPage() {
     (log) => log.createdAt.toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" }) === todayStr
   ).length;
 
+  const projectNameById = new Map(dbProjects.map((p) => [p.id, p.name]));
+  const calendarEvents: CalendarDashboardEvent[] = [];
+
+  for (const p of dbProjects) {
+    for (const t of p.tasks) {
+      if (!t.plannedStart && !t.plannedEnd) continue;
+      const start = (t.plannedStart ?? t.plannedEnd)!.toLocaleDateString("en-CA", {
+        timeZone: "Asia/Bangkok",
+      });
+      const end = (t.plannedEnd ?? t.plannedStart)!.toLocaleDateString("en-CA", {
+        timeZone: "Asia/Bangkok",
+      });
+      let category: CalendarDashboardEvent["category"] = "other";
+      if (t.isGate) {
+        category = "milestone";
+      } else if (/QC|ตรวจสอบ|ตรวจคุณภาพ|ลูกปูน|สอบเทียบ|เกณฑ์ตรวจ/.test(t.name)) {
+        category = "qc";
+      } else if (/ขนส่ง|ส่งมอบ|เบิก|รับวัสดุ|ยกติดตั้ง|เข้าแนว|ชิ้นงาน/.test(t.name)) {
+        category = "logistics";
+      } else if (/ติดตั้ง|สอดแผ่น|ยาแนว|หล่อ|เจาะ|ลงเสาเข็ม|เทคอนกรีต|ดึงลวด|อัดน้ำปูน/.test(t.name)) {
+        category = "installation";
+      }
+      calendarEvents.push({
+        id: t.id,
+        startDate: start,
+        endDate: end,
+        title: t.name,
+        projectId: p.id,
+        projectName: p.name,
+        category,
+        href: "/planning",
+      });
+    }
+  }
+
+  for (const trip of allTrips) {
+    if (!trip.scheduledAt) continue;
+    const d = trip.scheduledAt.toLocaleDateString("en-CA", {
+      timeZone: "Asia/Bangkok",
+    });
+    calendarEvents.push({
+      id: `trip-${trip.id}`,
+      startDate: d,
+      endDate: d,
+      title: `ขนส่ง ${trip.tripNo}`,
+      projectId: trip.projectId || "",
+      projectName: projectNameById.get(trip.projectId || "") || "ขนส่ง",
+      category: "logistics",
+      href: "/transport",
+    });
+  }
+
   const stats: DashboardStats = {
     taskCounts: {
       completed: allTasks.filter((t) => t.status === "DONE" || t.status === "QC_PASSED").length,
@@ -275,6 +366,7 @@ export default async function DashboardPage() {
       pending: materialPending,
       shortage: materialShortage,
       unitLines,
+      unitSummaries,
     },
     transport: {
       today: todayTripsCount,
@@ -299,6 +391,7 @@ export default async function DashboardPage() {
       initialProjects={mappedProjects}
       initialTrips={mappedTrips}
       initialActivities={mappedActivities}
+      initialCalendarEvents={calendarEvents}
       todayStr={todayStr}
       formattedTodayThai={formattedTodayThai}
       formattedTimeThai={formattedTimeThai}

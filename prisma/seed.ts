@@ -7,17 +7,18 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("🌱 Seeding PCC PMS database...");
 
-  // Create default users
+  // Create default users (realistic Thai full names; roles live in `role`/`jobTitle`)
   const users = [
-    { id: "admin-001", name: "ผู้ดูแลระบบ", email: "admin@pcc.co.th", role: UserRole.SYSTEM_ADMIN, password: "PccAdmin2026!" },
-    { id: "exec-001", name: "ผู้บริหาร", email: "exec@pcc.co.th", role: UserRole.EXECUTIVE, password: "PccDemo2026!" },
-    { id: "pm-001", name: "สมชาย PM", email: "pm@pcc.co.th", role: UserRole.PM, password: "PccDemo2026!" },
-    { id: "eng-001", name: "วิศวกรโครงการ", email: "engineer@pcc.co.th", role: UserRole.ENGINEER, password: "PccDemo2026!" },
-    { id: "site-001", name: "วิศวกรหน้างาน", email: "site@pcc.co.th", role: UserRole.SITE_ENGINEER, password: "PccDemo2026!" },
-    { id: "qc-001", name: "QC Inspector", email: "qc@pcc.co.th", role: UserRole.QC_INSPECTOR, password: "PccDemo2026!" },
-    { id: "wh-001", name: "คลังสินค้า", email: "warehouse@pcc.co.th", role: UserRole.WAREHOUSE, password: "PccDemo2026!" },
-    { id: "tr-001", name: "พนักงานขนส่ง", email: "transport@pcc.co.th", role: UserRole.TRANSPORT, password: "PccDemo2026!" },
-    { id: "own-001", name: "คุณกิตติ เจ้าของโครงการ", email: "owner@pcc.co.th", role: UserRole.OWNER, password: "PccDemo2026!" },
+    { id: "admin-001", name: "ธนพล วัฒนากูล", email: "admin@pcc.co.th", role: UserRole.SYSTEM_ADMIN, password: "PccAdmin2026!", department: "ฝ่ายเทคโนโลยีสารสนเทศ", jobTitle: "ผู้ดูแลระบบสารสนเทศ", phone: "081-412-8801" },
+    { id: "exec-001", name: "สุรชัย พิพัฒน์พงศ์", email: "exec@pcc.co.th", role: UserRole.EXECUTIVE, password: "PccDemo2026!", department: "คณะผู้บริหาร", jobTitle: "กรรมการผู้จัดการฝ่ายโครงการ", phone: "081-805-9902" },
+    { id: "pm-001", name: "สมชาย กิตติเจริญ", email: "pm@pcc.co.th", role: UserRole.PM, password: "PccDemo2026!", department: "ฝ่ายบริหารโครงการ", jobTitle: "ผู้จัดการโครงการอาวุโส", phone: "089-614-2203" },
+    { id: "eng-001", name: "ณัฐวุฒิ ศรีสุวรรณ", email: "engineer@pcc.co.th", role: UserRole.ENGINEER, password: "PccDemo2026!", department: "ฝ่ายวิศวกรรมและออกแบบ", jobTitle: "วิศวกรโครงการ", phone: "086-723-4504" },
+    { id: "site-001", name: "ปิยะพงษ์ จันทร์เพ็ญ", email: "site@pcc.co.th", role: UserRole.SITE_ENGINEER, password: "PccDemo2026!", department: "ฝ่ายปฏิบัติการหน้างาน", jobTitle: "วิศวกรควบคุมงานหน้างาน", phone: "085-931-6705" },
+    { id: "qc-001", name: "วรรณภา สุขสวัสดิ์", email: "qc@pcc.co.th", role: UserRole.QC_INSPECTOR, password: "PccDemo2026!", department: "ฝ่ายประกันคุณภาพ (QA/QC)", jobTitle: "วิศวกรควบคุมคุณภาพ", phone: "084-518-3306" },
+    { id: "wh-001", name: "ประเสริฐ ทองคำดี", email: "warehouse@pcc.co.th", role: UserRole.WAREHOUSE, password: "PccDemo2026!", department: "ฝ่ายคลังสินค้าและจัดซื้อ", jobTitle: "หัวหน้าคลังและประสานงานวัสดุ", phone: "087-249-7107" },
+    { id: "tr-001", name: "สมศักดิ์ ชัยมงคล", email: "transport@pcc.co.th", role: UserRole.TRANSPORT, password: "PccDemo2026!", department: "ฝ่ายขนส่งและโลจิสติกส์", jobTitle: "เจ้าหน้าที่ควบคุมการขนส่ง", phone: "082-365-8908" },
+    { id: "own-002", name: "กิตติศักดิ์ วงศ์วรากุล", email: "owner@pcc.co.th", role: UserRole.OWNER, password: "PccDemo2026!", department: "ผู้แทนเจ้าของโครงการ", jobTitle: "ผู้อำนวยการฝ่ายพัฒนาโครงการ", phone: "081-940-5509" },
+    { id: "own-001", name: "อรุณี รัตนไพศาล", email: "owner@client.co.th", role: UserRole.OWNER, password: "PccDemo2026!", department: "ผู้แทนบริษัทผู้ว่าจ้าง", jobTitle: "ผู้จัดการฝ่ายบริหารทรัพย์สิน", phone: "089-472-6110" },
   ];
 
   for (const u of users) {
@@ -27,6 +28,9 @@ async function main() {
       update: {
         name: u.name,
         role: u.role,
+        department: u.department,
+        jobTitle: u.jobTitle,
+        phone: u.phone,
         passwordHash: hash,
       },
       create: {
@@ -34,6 +38,9 @@ async function main() {
         name: u.name,
         email: u.email,
         role: u.role,
+        department: u.department,
+        jobTitle: u.jobTitle,
+        phone: u.phone,
         passwordHash: hash,
         isActive: true,
       },

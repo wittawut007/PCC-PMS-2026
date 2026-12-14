@@ -19,6 +19,12 @@ import {
   type WorkPackageQuantity,
 } from "@/lib/project-form";
 import { validPoint } from "@/lib/maps/route-utils";
+import { getProjectWizardDefaults } from "@/lib/settings-phase2-store";
+import {
+  getActiveHandoverTemplate,
+  getActiveWbsTemplate,
+  getNumberingSettings,
+} from "@/lib/settings-phase34-store";
 
 export interface CreateProjectPackageInput {
   id?: string;
@@ -132,14 +138,21 @@ export async function createProjectAction(input: CreateProjectInput) {
     throw new Error("คุณไม่มีสิทธิ์สร้างโครงการ");
   }
 
-  // Generate project code using max existing numeric suffix + 1 to avoid collisions after deletions
+  // Generate project code using configured prefix + max existing numeric suffix + 1
+  const numbering = await getNumberingSettings();
+  const projRule = numbering.rules.find((r) => r.docType === "PROJECT");
+  const contractRule = numbering.rules.find((r) => r.docType === "CONTRACT");
+  const projectPrefix = projRule?.prefix?.trim() || "PCC";
+  const contractPrefix = contractRule?.prefix?.trim() || "CTR";
+  const escapedPrefix = projectPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
   const existingCodes = await prisma.project.findMany({
-    where: { code: { startsWith: "PCC-" } },
+    where: { code: { startsWith: `${projectPrefix}-` } },
     select: { code: true },
   });
   let maxNum = 26000;
   for (const row of existingCodes) {
-    const match = /^PCC-(\d+)$/.exec(row.code);
+    const match = new RegExp(`^${escapedPrefix}-(\\d+)$`).exec(row.code);
     if (match) {
       const n = Number(match[1]);
       if (Number.isFinite(n) && n >= 26001 && n < 100000 && n > maxNum) {
@@ -147,7 +160,7 @@ export async function createProjectAction(input: CreateProjectInput) {
       }
     }
   }
-  const projectCode = `PCC-${maxNum + 1}`;
+  const projectCode = `${projectPrefix}-${maxNum + 1}`;
 
   // Validate weight sum
   const totalWeight = input.packages.reduce((sum, p) => sum + Number(p.weight || 0), 0);
@@ -177,7 +190,7 @@ export async function createProjectAction(input: CreateProjectInput) {
     });
 
     // 2. Create Contract
-    const contractNo = input.contract || `CTR-${projectCode}`;
+    const contractNo = input.contract || `${contractPrefix}-${projectCode}`;
     await tx.contract.create({
       data: {
         projectId: project.id,
@@ -189,7 +202,7 @@ export async function createProjectAction(input: CreateProjectInput) {
     });
 
     // 3. Create Work Packages, Tasks, Approval Gates, and Budget Items
-    const template = getTemplateForWorkType(input.type);
+    const template = await getActiveWbsTemplate(input.type);
     const startStr = input.start || new Date().toISOString().slice(0, 10);
     const seenGateCodes = new Set<string>();
     const totalProjectBudget = Number(input.budget || 0);
@@ -302,39 +315,15 @@ export async function createProjectAction(input: CreateProjectInput) {
       }
     }
 
-    // 3b. Create default Handover Checklist Items
-    const defaultHandoverItems = [
-      {
-        title: "Final Inspection / ขอบเขตส่งมอบ",
-        ownerRole: "QC / วิศวกร",
-        sortOrder: 1,
-        notes: "ตรวจรับรองผลงานติดตั้งตามขอบเขตสัญญา",
-      },
-      {
-        title: "NCR และงานแก้ไข",
-        ownerRole: "วิศวกรหน้างาน",
-        sortOrder: 2,
-        notes: "ปิดรายการข้อบกพร่อง NCR ทั้งหมดก่อนส่งมอบ",
-      },
-      {
-        title: "As-built / Dossier",
-        ownerRole: "Document Control",
-        sortOrder: 3,
-        notes: "รวบรวมแบบ As-built, ผลทดสอบ และภาพหลักฐาน",
-      },
-      {
-        title: "คืนวัสดุ / อุปกรณ์ / หลักฐานรับคืน",
-        ownerRole: "ผู้ประสาน / คลังภายนอก",
-        sortOrder: 4,
-        notes: "เคลียร์ยอดวัสดุคงเหลือและคืนอุปกรณ์",
-      },
-      {
-        title: "ต้นทุนคงค้าง / บัญชี / เรียกเก็บ",
-        ownerRole: "Cost Control / บัญชี",
-        sortOrder: 5,
-        notes: "สรุปยอดต้นทุนและเตรียมปิดบัญชีงวดสุดท้าย",
-      },
-    ];
+    // 3b. Create default Handover Checklist Items (respecting Wizard Defaults & Handover Template)
+    const [wizardDefaults, handoverTemplate] = await Promise.all([
+      getProjectWizardDefaults(),
+      getActiveHandoverTemplate(),
+    ]);
+    const defaultHandoverItems =
+      wizardDefaults.autoCreateHandoverChecklist !== false
+        ? handoverTemplate
+        : [];
     for (const h of defaultHandoverItems) {
       await tx.handoverItem.create({
         data: {
@@ -717,7 +706,10 @@ export async function deleteProjectAction(projectId: string) {
       await tx.contract.deleteMany({ where: { id: { in: contractIds } } });
     }
 
-    await tx.auditLog.deleteMany({ where: { projectId } });
+    await tx.auditLog.updateMany({
+      where: { projectId },
+      data: { projectId: null, projectCode: existing.code },
+    });
     await tx.evidenceFile.deleteMany({ where: { projectId } });
     await tx.dailyLog.deleteMany({ where: { projectId } });
     await tx.ncrRecord.deleteMany({ where: { projectId } });
@@ -733,9 +725,20 @@ export async function deleteProjectAction(projectId: string) {
     await tx.auditLog.create({
       data: {
         userId: session.user.id,
+        actorName: session.user.name || null,
+        actorEmail: session.user.email || null,
+        actorRole: session.user.role || null,
         projectId: null,
+        projectCode: existing.code,
+        entityType: "Project",
         entityId: projectId,
+        entityLabel: `${existing.code} · ${existing.name}`,
+        module: "PROJECT",
         action: "PROJECT_DELETED",
+        actionKind: "DELETE",
+        summary: `ลบโครงการ ${existing.code} (${existing.name})`,
+        severity: "CRITICAL",
+        status: "SUCCESS",
         data: {
           title: existing.name,
           reference: existing.code,
