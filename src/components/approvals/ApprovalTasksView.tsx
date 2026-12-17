@@ -18,6 +18,7 @@ import {
   Calendar,
   Layers,
   FileCheck,
+  Printer,
 } from "lucide-react";
 import { processApprovalTaskAction } from "@/app/actions/phase4";
 
@@ -317,6 +318,18 @@ export function ApprovalTasksView({
                   <ExternalLink className="w-3.5 h-3.5" />
                   เปิดรายละเอียดคำขอ
                 </Link>
+
+                {selectedTask.category === "BUDGET" && (
+                  <Link
+                    href={`/projects/${encodeURIComponent(selectedTask.projectId)}/documents/print/budget-variation?refId=${encodeURIComponent(selectedTask.id)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2 text-xs font-semibold text-[#173263] bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition flex items-center justify-center gap-1.5"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#075DD8]" />
+                    พิมพ์ใบขอปรับงบ / VO (PDF)
+                  </Link>
+                )}
 
                 {selectedTask.status === "PENDING" && (
                   <div className="grid grid-cols-2 gap-2 pt-1">

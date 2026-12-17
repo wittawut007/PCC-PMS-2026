@@ -12,6 +12,7 @@ import {
   Loader2,
   X,
   ExternalLink,
+  Printer,
 } from "lucide-react";
 import { submitQcInspectionDecisionAction } from "@/app/actions/installation";
 
@@ -247,7 +248,16 @@ export function QcInspectionView({ inspection }: QcInspectionViewProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href={`/projects/${encodeURIComponent(inspection.projectId)}/documents/print/qc-inspection?refId=${encodeURIComponent(inspection.id)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#075DD8] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            พิมพ์ใบตรวจคุณภาพ IR (PDF)
+          </Link>
           {inspection.ncrCode && (
             <Link
               href={`/installation/ncr/${encodeURIComponent(inspection.ncrCode)}`}

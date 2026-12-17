@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { Package, CheckCircle2, Warehouse, Factory } from "lucide-react";
+import { Package, CheckCircle2, Warehouse, Factory, Printer } from "lucide-react";
 import type { ProjectMaterialOverview, ProjectMaterialRow } from "@/lib/project-materials";
 import "./project-materials.css";
 
@@ -34,6 +34,15 @@ export function ProjectMaterialsView({ projectId, overview }: { projectId: strin
 
   return (
     <section className="project-materials" data-project-materials={projectId}>
+      <div className="pmat-print-bar">
+        <span>พิมพ์เอกสารกลุ่มวัสดุและผลิต (PDF แนวตั้ง):</span>
+        <div className="pmat-print-actions">
+          <a href={`/projects/${projectId}/documents/print/material-request`} target="_blank" rel="noopener noreferrer"><Printer size={14} />ใบขอเบิกวัสดุ (MR)</a>
+          <a href={`/projects/${projectId}/documents/print/warehouse-confirm`} target="_blank" rel="noopener noreferrer"><Printer size={14} />ใบยืนยันคลังภายนอก</a>
+          <a href={`/projects/${projectId}/documents/print/production-order`} target="_blank" rel="noopener noreferrer"><Printer size={14} />ใบสั่งผลิต (PRD)</a>
+          <a href={`/projects/${projectId}/documents/print/material-transfer-return`} target="_blank" rel="noopener noreferrer"><Printer size={14} />ใบโอน / ส่งคืนวัสดุ</a>
+        </div>
+      </div>
       <div className="pmat-summary">
         {counts.map(({ label, value, tone, Icon }) => (
           <div key={label} className={`pmat-kpi ${tone}`}>

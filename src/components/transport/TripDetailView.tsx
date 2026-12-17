@@ -11,6 +11,7 @@ import {
   Truck,
   ArrowRight,
   MapPin,
+  Printer,
 } from "lucide-react";
 import { CompactRouteMap } from "@/components/maps/CompactRouteMap";
 import type { TripGpsRoute } from "@/lib/maps/route-utils";
@@ -18,6 +19,7 @@ import type { TripGpsRoute } from "@/lib/maps/route-utils";
 interface TripDetailViewProps {
   trip: {
     id: string;
+    projectId?: string;
     tripNo: string;
     projectCode: string;
     projectName: string;
@@ -238,6 +240,26 @@ export function TripDetailView({ trip }: TripDetailViewProps) {
             >
               เริ่มตรวจรับวัสดุ
               <ArrowRight className="w-4 h-4" />
+            </Link>
+
+            <Link
+              href={`/projects/${trip.projectId || trip.projectCode}/documents/print/trip-dispatch?refId=${encodeURIComponent(trip.id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-4 rounded-xl border border-[#D0D9E7] bg-white text-xs font-semibold text-[#0D255B] hover:bg-[#F5F8FD] transition-all flex items-center justify-center gap-2 shadow-xs"
+            >
+              <Printer className="w-4 h-4 text-[#075DD8]" />
+              พิมพ์ใบสั่งงานเที่ยวรถ (PDF)
+            </Link>
+
+            <Link
+              href={`/projects/${trip.projectId || trip.projectCode}/documents/print/delivery-note?refId=${encodeURIComponent(trip.id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-4 rounded-xl border border-[#D0D9E7] bg-white text-xs font-semibold text-[#0D255B] hover:bg-[#F5F8FD] transition-all flex items-center justify-center gap-2 shadow-xs"
+            >
+              <Printer className="w-4 h-4 text-[#075DD8]" />
+              พิมพ์ใบส่งของ DN (PDF)
             </Link>
 
             <Link

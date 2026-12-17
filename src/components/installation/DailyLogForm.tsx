@@ -250,6 +250,15 @@ export function DailyLogForm({ project, allProjects, workPackages }: DailyLogFor
             </select>
           )}
           <Link
+            href={`/projects/${encodeURIComponent(project.id)}/documents/print/daily-site-log`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#075DD8] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            พิมพ์บันทึกประจำวัน (PDF)
+          </Link>
+          <Link
             href={`/installation?projectId=${encodeURIComponent(project.id)}`}
             className="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
           >

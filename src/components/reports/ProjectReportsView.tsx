@@ -58,7 +58,29 @@ export function ProjectReportsView({
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            {currentProject?.id && (
+              <>
+                <Link
+                  href={`/projects/${encodeURIComponent(currentProject.id)}/documents/print/internal-progress`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0D255B] bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[#075DD8]" />
+                  รายงานภายใน (PDF)
+                </Link>
+                <Link
+                  href={`/projects/${encodeURIComponent(currentProject.id)}/documents/print/owner-progress`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#075DD8] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  รายงานลูกค้า (PDF)
+                </Link>
+              </>
+            )}
             <button
               onClick={() => window.print()}
               className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#075DD8] rounded-lg hover:bg-blue-700 shadow-sm transition"

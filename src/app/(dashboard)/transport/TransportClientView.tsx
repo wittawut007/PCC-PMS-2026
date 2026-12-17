@@ -20,6 +20,7 @@ import {
   MapPin,
   RefreshCw,
   Plus,
+  Printer,
 } from "lucide-react";
 import "./transport-dashboard.css";
 import { InteractiveTransportMap } from "@/components/maps/InteractiveTransportMap";
@@ -432,6 +433,44 @@ export function TransportClientView({
               ความคืบหน้าเที่ยวขนส่ง
             </h2>
             <div className="td-timeline-actions">
+              <Link
+                href={`/projects/${activeTrip.projectId}/documents/print/trip-dispatch?refId=${encodeURIComponent(activeTrip.id)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#d5e0ef] bg-white text-[#1e3a5f] text-xs font-semibold hover:bg-[#f5f8fd] transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#1675ff]" />
+                ใบสั่งรถ
+              </Link>
+              <Link
+                href={`/projects/${activeTrip.projectId}/documents/print/delivery-note?refId=${encodeURIComponent(activeTrip.id)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#d5e0ef] bg-white text-[#1e3a5f] text-xs font-semibold hover:bg-[#f5f8fd] transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#1675ff]" />
+                ใบส่งของ DN
+              </Link>
+              <Link
+                href={`/projects/${activeTrip.projectId}/documents/print/receiving-mrr?refId=${encodeURIComponent(activeTrip.id)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#d5e0ef] bg-white text-[#1e3a5f] text-xs font-semibold hover:bg-[#f5f8fd] transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#09a65f]" />
+                ใบตรวจรับ MRR
+              </Link>
+              {(damaged > 0 || missing > 0) && (
+                <Link
+                  href={`/projects/${activeTrip.projectId}/documents/print/transport-damage?refId=${encodeURIComponent(activeTrip.id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#fde68a] bg-[#fffbeb] text-[#b45309] text-xs font-semibold hover:bg-[#fef3c7] transition-colors"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  รายงานเสียหาย/ขาด
+                </Link>
+              )}
               <Link
                 href={`/transport/${activeTrip.id}`}
                 className="px-3 py-1.5 rounded-lg bg-[#1675ff] text-white text-xs font-semibold hover:bg-[#0c62e0] transition-colors"

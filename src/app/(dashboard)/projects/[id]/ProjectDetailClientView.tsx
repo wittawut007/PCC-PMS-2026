@@ -28,6 +28,7 @@ import {
   Receipt,
   FileCheck,
   Pencil,
+  Printer,
 } from "lucide-react";
 import type { SerializedProject } from "@/app/actions/planning";
 import { GanttChart } from "@/components/planning/GanttChart";
@@ -249,6 +250,15 @@ export function ProjectDetailClientView({
         </div>
 
         <div className="flex items-center gap-2">
+          <Link
+            href={`/projects/${project.id}/documents/print/charter`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#075DD8] hover:text-[#064BB0] px-3.5 py-2 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-[#DBEAFE] transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>พิมพ์เอกสารโครงการ</span>
+          </Link>
           {canEdit && (
             <Link
               href={`/projects/${project.id}/edit`}

@@ -908,14 +908,15 @@ export function ProductionDashboard({ data }: ProductionDashboardProps) {
                           >
                             อัปเดต
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setPrintOrder(order)}
-                            title="พิมพ์ใบคำขอผลิต"
-                            className="p-1.5 rounded-lg border border-[#DCE6F5] bg-white hover:bg-[#F3F7FD] text-[#075DD8] cursor-pointer"
+                          <Link
+                            href={`/projects/${order.projectId}/documents/print/production-order?refId=${encodeURIComponent(order.id)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="พิมพ์ใบคำขอผลิตมาตรฐาน (PDF)"
+                            className="p-1.5 rounded-lg border border-[#DCE6F5] bg-white hover:bg-[#F3F7FD] text-[#075DD8] inline-flex items-center justify-center"
                           >
                             <Printer className="w-3.5 h-3.5" />
-                          </button>
+                          </Link>
                         </div>
                       </td>
                     </tr>
@@ -1093,14 +1094,15 @@ export function ProductionDashboard({ data }: ProductionDashboardProps) {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setPrintOrder(selectedOrder)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE6F5] bg-[#F8FAFD] hover:bg-[#EAF3FF] text-xs font-semibold text-[#075DD8] transition cursor-pointer"
+                <Link
+                  href={`/projects/${selectedOrder.projectId}/documents/print/production-order?refId=${encodeURIComponent(selectedOrder.id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE6F5] bg-[#F8FAFD] hover:bg-[#EAF3FF] text-xs font-semibold text-[#075DD8] transition"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  ออกเอกสารคำขอผลิต
-                </button>
+                  ออกเอกสารคำขอผลิต (PDF)
+                </Link>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-3 text-[11px]">

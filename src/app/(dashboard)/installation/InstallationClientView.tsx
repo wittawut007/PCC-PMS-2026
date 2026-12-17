@@ -16,6 +16,7 @@ import {
   Calendar,
   ArrowRight,
   Plus,
+  Printer,
 } from "lucide-react";
 import "./installation-dashboard.css";
 
@@ -524,6 +525,33 @@ export function InstallationClientView({
         <Link href={`/planning?projectId=${selectedProjectId}`} className="install-quick-btn">
           <List className="w-3.5 h-3.5" />
           ดู Workflow
+        </Link>
+        <Link
+          href={`/projects/${encodeURIComponent(selectedProjectId)}/documents/print/qc-inspection`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="install-quick-btn"
+        >
+          <Printer className="w-3.5 h-3.5" />
+          พิมพ์ใบ IR (PDF)
+        </Link>
+        <Link
+          href={`/projects/${encodeURIComponent(selectedProjectId)}/documents/print/approval-gate`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="install-quick-btn"
+        >
+          <Printer className="w-3.5 h-3.5" />
+          ใบรับรอง Gate (PDF)
+        </Link>
+        <Link
+          href={`/projects/${encodeURIComponent(selectedProjectId)}/documents/print/ncr-report`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="install-quick-btn"
+        >
+          <Printer className="w-3.5 h-3.5" />
+          รายงาน NCR (PDF)
         </Link>
       </div>
     </div>

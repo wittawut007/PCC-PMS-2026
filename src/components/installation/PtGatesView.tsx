@@ -13,6 +13,7 @@ import {
   Layers,
   ExternalLink,
   Info,
+  Printer,
 } from "lucide-react";
 
 interface PtGateItem {
@@ -114,7 +115,61 @@ export function PtGatesView({ project, gates }: PtGatesViewProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href={`/projects/${encodeURIComponent(project?.id || "proj-004")}/documents/print/approval-gate`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#075DD8] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            ใบรับรอง AP1–AP7 (PDF)
+          </Link>
+          <Link
+            href={`/projects/${encodeURIComponent(project?.id || "proj-004")}/documents/print/pt-pre-pour`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+          >
+            <Printer className="w-3.5 h-3.5 text-[#075DD8]" />
+            FM-PTC-PRD-07 (ก่อนเท)
+          </Link>
+          <Link
+            href={`/projects/${encodeURIComponent(project?.id || "proj-004")}/documents/print/pt-concrete-pouring`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+          >
+            <Printer className="w-3.5 h-3.5 text-[#075DD8]" />
+            FM-PTC-PRD-06 (เทคอนกรีต)
+          </Link>
+          <Link
+            href={`/projects/${encodeURIComponent(project?.id || "proj-004")}/documents/print/pt-stressing-report`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+          >
+            <Printer className="w-3.5 h-3.5 text-[#075DD8]" />
+            FM-PTC-PRD-04 (ดึงลวด PT)
+          </Link>
+          <Link
+            href={`/projects/${encodeURIComponent(project?.id || "proj-004")}/documents/print/pt-grouting-record`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+          >
+            <Printer className="w-3.5 h-3.5 text-[#075DD8]" />
+            FM-DSN-07 (อัดเกร้าท์)
+          </Link>
+          <Link
+            href={`/projects/${encodeURIComponent(project?.id || "proj-004")}/documents/print/shoring-stripping-permit`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            ใบอนุญาตถอดค้ำยัน (AP7)
+          </Link>
           <Link
             href="/installation"
             className="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"

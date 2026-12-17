@@ -48,3 +48,8 @@
 @media (max-width: 760px) { .project-materials { padding: 16px; } .project-materials .pmat-kpi { padding: 16px 16px 24px; } .project-materials .pmat-kpi > strong { font-size: 36px; } }
 
 .project-materials .pmat-header { justify-content: flex-end; }
+.project-materials .pmat-print-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border: 1px solid #cce0ff; border-radius: 10px; background: #f6faff; }
+.project-materials .pmat-print-bar > span { font-size: 13px; font-weight: 700; color: #0f172a; }
+.project-materials .pmat-print-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.project-materials .pmat-print-actions a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 8px; border: 1px solid #bfdbfe; background: #ffffff; color: #075dd8; font-size: 12.5px; font-weight: 600; text-decoration: none; transition: all .15s ease; }
+.project-materials .pmat-print-actions a:hover { background: #eff6ff; border-color: #2563eb; }

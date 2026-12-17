@@ -142,6 +142,7 @@ export async function getTripDetail(tripIdOrNo: string) {
 
   return {
     id: trip.id,
+    projectId: trip.projectId || "proj-001",
     tripNo: trip.tripNo,
     projectCode: trip.project?.code || "PCC-26001",
     projectName: trip.project?.name || "โครงการตัวอย่าง PCC",
@@ -191,6 +192,7 @@ export async function getReceivingData(tripIdOrNo: string) {
 
   return {
     id: trip.id,
+    projectId: trip.projectId || "proj-001",
     tripNo: trip.tripNo,
     zone: trip.destination || trip.workPackage?.zone || "โซน A",
     inspector: trip.receiving?.receivedBy || "วิศวกรหน้างาน",

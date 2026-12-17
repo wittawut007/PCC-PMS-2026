@@ -14,6 +14,7 @@ import {
   Layers,
   ChevronRight,
   FileText,
+  Printer,
 } from "lucide-react";
 
 interface HandoverItemRow {
@@ -64,7 +65,34 @@ export function HandoverCloseoutView({
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link
+              href={`/projects/${encodeURIComponent(currentProject?.id || currentProject?.code || "proj-001")}/documents/print/final-punch-list`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#132142] bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+            >
+              <Printer className="w-3.5 h-3.5 text-[#075DD8]" />
+              Punch List (PDF)
+            </Link>
+            <Link
+              href={`/projects/${encodeURIComponent(currentProject?.id || currentProject?.code || "proj-001")}/documents/print/handover-certificate`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#075DD8] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              ใบส่งมอบงาน (PDF)
+            </Link>
+            <Link
+              href={`/projects/${encodeURIComponent(currentProject?.id || currentProject?.code || "proj-001")}/documents/print/project-closeout`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 transition"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              สรุปปิดโครงการ (PDF)
+            </Link>
             <button
               onClick={() => setShowDossierModal(true)}
               className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#075DD8] rounded-lg hover:bg-blue-700 shadow-sm transition"
@@ -252,7 +280,16 @@ export function HandoverCloseoutView({
                 <span className="text-emerald-600 font-semibold">พร้อมส่งมอบ</span>
               </div>
             </div>
-            <div className="flex justify-end pt-2">
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <Link
+                href={`/projects/${encodeURIComponent(currentProject?.id || currentProject?.code || "proj-001")}/documents/print/handover-dossier`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#075DD8] rounded-lg hover:bg-blue-700"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                พิมพ์ปกและสารบัญ Dossier (PDF)
+              </Link>
               <button
                 onClick={() => setShowDossierModal(false)}
                 className="px-4 py-2 text-xs font-semibold text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"

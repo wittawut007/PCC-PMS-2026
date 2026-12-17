@@ -12,12 +12,14 @@ import {
   Upload,
   Image as ImageIcon,
   CheckCircle2,
+  Printer,
 } from "lucide-react";
 import { recordReceivingAction } from "@/app/actions/transport";
 
 interface ReceivingInspectionFormProps {
   data: {
     id: string;
+    projectId?: string;
     tripNo: string;
     zone: string;
     inspector: string;
@@ -342,6 +344,26 @@ export function ReceivingInspectionForm({ data }: ReceivingInspectionFormProps) 
             >
               แจ้งวัสดุทดแทน
             </button>
+
+            <Link
+              href={`/projects/${data.projectId || "proj-001"}/documents/print/receiving-mrr?refId=${encodeURIComponent(data.id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-4 rounded-xl border border-[#D0D9E7] bg-white text-xs font-semibold text-[#0D255B] hover:bg-[#F5F8FD] transition-all flex items-center justify-center gap-2 shadow-xs"
+            >
+              <Printer className="w-4 h-4 text-[#075DD8]" />
+              พิมพ์ใบตรวจรับ MRR (PDF)
+            </Link>
+
+            <Link
+              href={`/projects/${data.projectId || "proj-001"}/documents/print/transport-damage?refId=${encodeURIComponent(data.id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-4 rounded-xl border border-[#fde68a] bg-[#fffbeb] text-xs font-semibold text-[#b45309] hover:bg-[#fef3c7] transition-all flex items-center justify-center gap-2 shadow-xs"
+            >
+              <Printer className="w-4 h-4" />
+              พิมพ์รายงานเสียหาย/ขาด (PDF)
+            </Link>
           </div>
         </div>
       </div>

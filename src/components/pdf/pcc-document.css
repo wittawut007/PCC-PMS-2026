@@ -1,0 +1,1291 @@
+/* ============================================================================
+ * PCC POST-TENSION — Master A4 Portrait Print Document Stylesheet
+ * Visual DNA aligned with PO-20261216-001.pdf & FG-PO-20261216-006.pdf
+ * ========================================================================== */
+
+@page {
+  size: A4 portrait;
+  margin: 12mm 14mm 14mm 14mm;
+  @bottom-right {
+    content: "หน้า " counter(page) " / " counter(pages);
+    font-family: "Noto Sans Thai", system-ui, sans-serif;
+    font-size: 9px;
+    color: #64748b;
+  }
+}
+
+.pcc-doc-root {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  min-height: 100vh;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-family: var(--font-thai), var(--font-latin), "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+}
+
+.pcc-doc-root * {
+  box-sizing: border-box;
+}
+
+/* ── Sticky Screen Toolbar (hidden when printing) ── */
+.pcc-doc-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #e2e8f0;
+  padding: 12px 24px;
+}
+
+.pcc-doc-toolbar-inner {
+  max-width: 210mm;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pcc-doc-toolbar-left,
+.pcc-doc-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pcc-toolbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.pcc-toolbar-back:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.pcc-toolbar-groups {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 9px;
+}
+
+.pcc-toolbar-group-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #475569;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.pcc-toolbar-group-btn:hover {
+  color: #0f172a;
+}
+
+.pcc-toolbar-group-btn.is-active {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.pcc-toolbar-tabs {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 10px;
+}
+
+.pcc-toolbar-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.pcc-toolbar-tab:hover {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.pcc-toolbar-tab.is-active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.pcc-toolbar-select {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 500;
+  max-width: 240px;
+}
+
+.pcc-toolbar-print-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: 8px;
+  border: 0;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+  transition: background-color 0.15s ease;
+}
+
+.pcc-toolbar-print-btn:hover {
+  background: #1d4ed8;
+}
+
+/* ── A4 Paper Sheet ── */
+.pcc-doc-stage {
+  padding: 24px 16px 40px;
+}
+
+.pcc-doc-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  background: #ffffff;
+  padding: 13mm 14mm 14mm 14mm;
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+}
+
+.pcc-doc-body {
+  flex: 1 0 auto;
+}
+
+/* ── Zone 1: Letterhead ── */
+.pcc-doc-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #0f172a;
+}
+
+.pcc-doc-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pcc-doc-brand-logo {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pcc-doc-brand-text {
+  min-width: 0;
+}
+
+.pcc-doc-brand-name {
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.pcc-doc-brand-primary {
+  color: #2563eb;
+}
+
+.pcc-doc-brand-secondary {
+  color: #0f172a;
+}
+
+.pcc-doc-brand-th {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.pcc-doc-brand-subtitle {
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.pcc-doc-brand-formal {
+  margin-top: 3px;
+  font-size: 9.5px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.pcc-doc-meta-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.pcc-doc-code-label-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.pcc-doc-code-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+.pcc-doc-class-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pcc-doc-class-badge::before {
+  content: "·";
+  margin-right: 5px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.pcc-doc-class-badge.is-internal {
+  background: transparent;
+  color: #475569;
+  border: 0;
+}
+
+.pcc-doc-class-badge.is-confidential {
+  background: transparent;
+  color: #dc2626;
+  border: 0;
+}
+
+.pcc-doc-class-badge.is-external {
+  background: transparent;
+  color: #2563eb;
+  border: 0;
+}
+
+.pcc-doc-number {
+  margin-top: 2px;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #0f172a;
+}
+
+.pcc-doc-rev-date {
+  margin-top: 3px;
+  font-size: 10px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+/* ── Zone 2: Title ── */
+.pcc-doc-title-block {
+  text-align: center;
+  margin: 16px 0 12px;
+}
+
+.pcc-doc-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.pcc-doc-subtitle {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: #64748b;
+}
+
+/* ── Zone 3A: Project Context Strip ── */
+.pcc-doc-context-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.pcc-doc-context-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.pcc-doc-context-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #334155;
+}
+
+.pcc-doc-context-item span {
+  color: #64748b;
+}
+
+.pcc-doc-context-item strong {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.pcc-worktype-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pcc-worktype-F {
+  background: transparent;
+  color: #6d28d9;
+}
+
+.pcc-worktype-RW {
+  background: transparent;
+  color: #0369a1;
+}
+
+.pcc-worktype-RWF {
+  background: transparent;
+  color: #047857;
+}
+
+.pcc-worktype-PT {
+  background: transparent;
+  color: #c2410c;
+}
+
+/* ── Zone 3B: Summary Strip (Type A - 4 columns) ── */
+.pcc-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  margin-bottom: 14px;
+  overflow: hidden;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-summary-cell {
+  padding: 10px 12px;
+  border-right: 1px solid #e2e8f0;
+  min-width: 0;
+}
+
+.pcc-summary-cell:last-child {
+  border-right: 0;
+}
+
+.pcc-summary-label {
+  font-size: 10px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.pcc-summary-value {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.pcc-summary-value.is-blue {
+  color: #2563eb;
+}
+
+.pcc-summary-value.is-green {
+  color: #16a34a;
+}
+
+.pcc-summary-value.is-amber {
+  color: #d97706;
+}
+
+.pcc-summary-value.is-red {
+  color: #dc2626;
+}
+
+.pcc-summary-value.is-muted {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.pcc-summary-sub {
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: #64748b;
+}
+
+/* ── Zone 3C: KPI Cards Grid (Type B - 4 pastel cards like FG page 2) ── */
+.pcc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-kpi-card {
+  border-radius: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  min-width: 0;
+}
+
+.pcc-kpi-card.tone-blue {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  --kpi-title: #1e40af;
+  --kpi-val: #1d4ed8;
+}
+
+.pcc-kpi-card.tone-amber {
+  background: #fffbeb;
+  border-color: #fde68a;
+  --kpi-title: #b45309;
+  --kpi-val: #d97706;
+}
+
+.pcc-kpi-card.tone-slate {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  --kpi-title: #334155;
+  --kpi-val: #0f172a;
+}
+
+.pcc-kpi-card.tone-green {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  --kpi-title: #047857;
+  --kpi-val: #16a34a;
+}
+
+.pcc-kpi-card.tone-red {
+  background: #fef2f2;
+  border-color: #fecaca;
+  --kpi-title: #b91c1c;
+  --kpi-val: #dc2626;
+}
+
+.pcc-kpi-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--kpi-title, #475569);
+}
+
+.pcc-kpi-value {
+  margin-top: 3px;
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--kpi-val, #0f172a);
+}
+
+.pcc-kpi-unit {
+  font-size: 10.5px;
+  font-weight: 600;
+  margin-left: 3px;
+}
+
+.pcc-kpi-sub {
+  margin-top: 4px;
+  font-size: 9.5px;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.pcc-print-frame {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pcc-print-frame-head {
+  display: table-header-group;
+}
+
+.pcc-print-frame-head-cell {
+  padding: 0 0 8px;
+}
+
+.pcc-print-frame-body-cell {
+  padding: 0;
+  vertical-align: top;
+}
+
+/* ── Section Heading inside body ── */
+.pcc-doc-section {
+  margin-top: 14px;
+}
+
+.pcc-doc-section.pcc-keep-together {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-doc-section-title {
+  display: table;
+  width: 100%;
+  margin: 0 0 6px;
+  break-after: avoid;
+  page-break-after: avoid;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-doc-section-heading {
+  display: table-cell;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pcc-doc-section-meta {
+  display: table-cell;
+  text-align: right;
+  font-size: 10px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+/* ── Zone 4: Rounded Data Table ── */
+.pcc-doc-table-wrap {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  background: #ffffff;
+}
+
+.pcc-doc-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 10.5px;
+}
+
+.pcc-doc-table thead {
+  display: table-header-group;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.pcc-doc-table th {
+  background: #f8fafc;
+  color: #334155;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: left;
+  padding: 7px 6px;
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #f1f5f9;
+  white-space: nowrap;
+}
+
+.pcc-doc-table th:last-child,
+.pcc-doc-table td:last-child {
+  border-right: 0;
+}
+
+.pcc-doc-table td {
+  padding: 7px 6px;
+  color: #1e293b;
+  border-bottom: 1px solid #f1f5f9;
+  border-right: 1px solid #f1f5f9;
+  vertical-align: top;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pcc-doc-table tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-doc-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.pcc-doc-table th.is-center,
+.pcc-doc-table td.is-center {
+  text-align: center;
+}
+
+.pcc-doc-table th.is-right,
+.pcc-doc-table td.is-right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pcc-doc-table tr.pcc-group-row {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.pcc-doc-table tr.pcc-group-row td {
+  font-weight: 700;
+  font-size: 10.5px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.pcc-doc-table tr.pcc-group-neutral td {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.pcc-doc-table tr.pcc-group-blue td {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.pcc-doc-table tr.pcc-group-success td {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.pcc-doc-table tr.pcc-group-danger td {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.pcc-doc-table tfoot td,
+.pcc-doc-table tr.pcc-total-row td {
+  background: #f8fafc;
+  font-weight: 700;
+  color: #0f172a;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 0;
+  padding: 9px 10px;
+}
+
+.pcc-cell-title {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pcc-cell-sub {
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: #64748b;
+}
+
+/* ── Colored Text Labels inside Tables (no background / no border) ── */
+.pcc-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pcc-pill-neutral {
+  background: transparent;
+  color: #334155;
+  border: 0;
+}
+
+.pcc-pill-blue {
+  background: transparent;
+  color: #1d4ed8;
+  border: 0;
+}
+
+.pcc-pill-green {
+  background: transparent;
+  color: #16a34a;
+  border: 0;
+}
+
+.pcc-pill-amber {
+  background: transparent;
+  color: #d97706;
+  border: 0;
+}
+
+.pcc-pill-red {
+  background: transparent;
+  color: #dc2626;
+  border: 0;
+}
+
+/* ── Two-column Key-Value Box Grid ── */
+.pcc-kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-doc-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px 12px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-doc-card h4 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.pcc-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+}
+
+.pcc-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 10.5px;
+}
+
+.pcc-kv-row dt {
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.pcc-kv-row dd {
+  margin: 0;
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ── Zone 5A: QR Code Card (matching PO-20261216-001.pdf) ── */
+.pcc-doc-qr-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  margin-bottom: 14px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-doc-qr-box {
+  width: 96px;
+  height: 96px;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pcc-doc-qr-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pcc-doc-qr-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.pcc-doc-qr-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pcc-doc-qr-code {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2563eb;
+}
+
+.pcc-doc-qr-url {
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #64748b;
+  word-break: break-all;
+}
+
+.pcc-doc-qr-tip {
+  margin-top: 7px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-size: 10px;
+  color: #1d4ed8;
+}
+
+/* ── Zone 5B: Note Box (matching FG-PO-20261216-006.pdf) ── */
+.pcc-doc-note-box {
+  padding: 10px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  margin-bottom: 14px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-doc-note-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+.pcc-doc-note-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 10px;
+  line-height: 1.55;
+  color: #64748b;
+}
+
+.pcc-doc-note-list li + li {
+  margin-top: 2px;
+}
+
+/* ── Zone 6: Footer & Sign-off Boxes ── */
+.pcc-doc-footer {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-doc-footer-meta {
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: #64748b;
+  flex: 0 1 235px;
+  min-width: 185px;
+  overflow-wrap: anywhere;
+}
+
+.pcc-doc-footer-class {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #475569;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.pcc-doc-signatures {
+  display: grid;
+  align-items: stretch;
+  gap: 14px;
+  flex: 1;
+  max-width: 500px;
+}
+
+.pcc-doc-signatures.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pcc-doc-signatures.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pcc-doc-signatures.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pcc-doc-footer.pcc-doc-footer-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.pcc-doc-footer-stacked .pcc-doc-signatures {
+  max-width: none;
+  width: 100%;
+  gap: 14px;
+}
+
+.pcc-doc-footer-stacked .pcc-doc-footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.pcc-doc-footer-stacked .pcc-doc-footer-class {
+  margin-top: 0;
+}
+
+.pcc-sig-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+
+.pcc-sig-space {
+  height: 50px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.pcc-sig-name,
+.pcc-sig-line {
+  width: 100%;
+  min-height: 18px;
+  padding-top: 0;
+  border-top: none;
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pcc-sig-blank {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  width: 100%;
+  max-width: 132px;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.pcc-sig-blank-dots {
+  flex: 1 1 auto;
+  min-width: 56px;
+  border-bottom: 1px dotted #64748b;
+  height: 1px;
+  transform: translateY(-2px);
+}
+
+.pcc-sig-role {
+  margin-top: 3px;
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: #64748b;
+  flex: 1 0 auto;
+}
+
+.pcc-sig-date {
+  margin-top: 4px;
+  font-size: 9px;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.pcc-empty-box {
+  padding: 16px;
+  text-align: center;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 11px;
+  color: #64748b;
+  margin-bottom: 14px;
+}
+
+/* ── Evidence / Photo Grid (PccPhotoGrid) ── */
+.pcc-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.pcc-photo-card {
+  margin: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pcc-photo-media {
+  height: 92px;
+  background: #f8fafc;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.pcc-photo-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pcc-photo-placeholder {
+  height: 76px;
+  padding: 10px;
+  background: #f8fafc;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.pcc-photo-ext {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #1d4ed8;
+}
+
+.pcc-photo-filename {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #334155;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+.pcc-photo-caption {
+  padding: 7px 9px;
+}
+
+.pcc-photo-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.pcc-photo-meta {
+  margin-top: 2px;
+  font-size: 9px;
+  color: #64748b;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+@media screen and (max-width: 820px) {
+  .pcc-doc-sheet {
+    width: 100%;
+    min-height: auto;
+    padding: 18px;
+  }
+
+  .pcc-summary-strip,
+  .pcc-kpi-grid,
+  .pcc-kv-grid,
+  .pcc-doc-signatures.cols-3,
+  .pcc-doc-signatures.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pcc-doc-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pcc-doc-signatures {
+    max-width: none;
+  }
+}
+
+/* ── Print Media Overrides ── */
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .pcc-doc-root {
+    min-height: auto;
+    background: #ffffff !important;
+  }
+
+  .pcc-doc-toolbar {
+    display: none !important;
+  }
+
+  .pcc-doc-stage {
+    padding: 0 !important;
+  }
+
+  .pcc-doc-sheet {
+    display: block !important;
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .pcc-print-frame {
+    width: 100% !important;
+  }
+
+  .pcc-print-frame-head {
+    display: table-header-group !important;
+  }
+
+  .pcc-print-frame-body > tr,
+  .pcc-print-frame-body > tr > td.pcc-print-frame-body-cell {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .pcc-doc-table-wrap {
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .pcc-doc-table {
+    border: 1px solid #e2e8f0;
+  }
+
+  .pcc-doc-table tbody tr:last-child td {
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .pcc-doc-note-box:has(+ .pcc-doc-footer) {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .pcc-doc-footer {
+    margin-top: 18px;
+  }
+}
+
+/* ── Embedded Live Preview Mode (?embed=1) ── */
+.pcc-doc-embed .pcc-doc-stage {
+  padding: 14px 12px 24px;
+  background: #eef3fa;
+}
+
+.pcc-doc-embed .pcc-doc-sheet {
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.1);
+}

@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Loader2,
   X,
+  Printer,
 } from "lucide-react";
 import { submitNcrAction } from "@/app/actions/installation";
 
@@ -191,7 +192,18 @@ export function NcrRecordView({ ncr }: NcrRecordViewProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {ncr.projectId && (
+            <Link
+              href={`/projects/${encodeURIComponent(ncr.projectId)}/documents/print/ncr-report?refId=${encodeURIComponent(ncr.id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 transition"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              พิมพ์รายงาน NCR (PDF)
+            </Link>
+          )}
           {ncr.referenceDoc && (
             <Link
               href={`/installation/inspection/${encodeURIComponent(ncr.referenceDoc)}`}

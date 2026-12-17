@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Wallet, Banknote, Receipt, PiggyBank, CalendarClock, ArrowDownLeft, ArrowUpRight, Search, ChevronDown } from "lucide-react";
+import { Wallet, Banknote, Receipt, PiggyBank, CalendarClock, ArrowDownLeft, ArrowUpRight, Search, ChevronDown, Printer } from "lucide-react";
 import type { ProjectFinanceData } from "@/lib/project-finance";
 import "./project-finance.css";
 
@@ -17,6 +18,7 @@ export function ProjectFinanceView({ data, projectId = "", embedded = false, all
   const [filter, setFilter] = useState("all");
   const [expanded, setExpanded] = useState<string | null>(null);
   const s = data.summary;
+  const activePrintProject = projectId || data.contracts[0]?.projectId || data.budgets[0]?.projectId || allProjects[0]?.id || "";
   const q = query.trim().toLowerCase();
   const periods = data.periods.filter(p => (!q || `${p.projectCode} ${p.contractNo} งวดที่ ${p.periodNo}`.toLowerCase().includes(q)) && (filter === "all" || filter === "overdue" && p.overdue || filter === "unbilled" && !p.isIssued || filter === "unpaid" && p.isIssued && p.balance > 0 || filter === "settled" && p.balance === 0 && p.net > 0));
   const payments = data.periods.flatMap(p => p.payments.map(payment => ({ ...payment, currency: p.currency, periodNo: p.periodNo, contractNo: p.contractNo, projectCode: p.projectCode }))).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
@@ -30,6 +32,29 @@ export function ProjectFinanceView({ data, projectId = "", embedded = false, all
   return <section className="project-finance" data-finance-project={projectId || "all"}>
     {!embedded && <header className="pf-heading"><div><span className="pf-eyebrow">PROJECT FINANCE</span><h1>งบประมาณและต้นทุนโครงการ</h1><p>งบประมาณ ต้นทุน รายรับจากลูกค้า และสถานะการเงินในภาพเดียว</p></div><label className="pf-project-picker">โครงการ<select aria-label="เลือกโครงการ" value={projectId} onChange={e => router.push(e.target.value ? `/costs?projectId=${e.target.value}` : "/costs")}><option value="">ทุกโครงการ</option>{allProjects.map(p => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</select></label></header>}
     <div className="pf-kpis">{metrics.map(({ label, amount, note, color, Icon }) => <div key={label} className={`pf-kpi pf-kpi-${color}`}><span className="pf-symbol"><Icon size={21} /></span><span className="pf-label">{label}</span><strong>{amount.toLocaleString("th-TH", { maximumFractionDigits: 2 })}</strong><span className="pf-unit">บาท</span><small title={embedded ? `บาท · ${note}` : note}>{embedded ? "บาท · " : ""}{note}</small><svg className="pf-wave" viewBox="0 0 260 36" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q50 38 90 18 T180 15 T260 6 V36 H0Z" /></svg></div>)}</div>
+    {activePrintProject && (
+      <div className="flex flex-wrap items-center gap-2 my-3 text-xs">
+        <span className="text-[#647fa5] font-semibold">พิมพ์เอกสารการเงินและวางบิล:</span>
+        <Link href={`/projects/${encodeURIComponent(activePrintProject)}/documents/print/expense-approval`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#d5e0ef] bg-white text-[#173263] font-semibold hover:bg-[#f4f8ff]">
+          <Printer className="w-3.5 h-3.5 text-[#1675ff]" />ขออนุมัติค่าใช้จ่าย (DOC-FIN-02)
+        </Link>
+        <Link href={`/projects/${encodeURIComponent(activePrintProject)}/documents/print/petty-cash-advance`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#d5e0ef] bg-white text-[#173263] font-semibold hover:bg-[#f4f8ff]">
+          <Printer className="w-3.5 h-3.5 text-[#1675ff]" />เงินทดรองจ่าย (DOC-FIN-03)
+        </Link>
+        <Link href={`/projects/${encodeURIComponent(activePrintProject)}/documents/print/vendor-payment-voucher`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#d5e0ef] bg-white text-[#173263] font-semibold hover:bg-[#f4f8ff]">
+          <Printer className="w-3.5 h-3.5 text-[#1675ff]" />ขอจ่าย 3-Way (DOC-FIN-04)
+        </Link>
+        <Link href={`/projects/${encodeURIComponent(activePrintProject)}/documents/print/budget-variation`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#d5e0ef] bg-white text-[#173263] font-semibold hover:bg-[#f4f8ff]">
+          <Printer className="w-3.5 h-3.5 text-[#1675ff]" />ขอปรับงบ / VO (DOC-FIN-05)
+        </Link>
+        <Link href={`/projects/${encodeURIComponent(activePrintProject)}/documents/print/progress-billing`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#d5e0ef] bg-white text-[#173263] font-semibold hover:bg-[#f4f8ff]">
+          <Printer className="w-3.5 h-3.5 text-[#1675ff]" />ใบแจ้งหนี้งวดงาน (DOC-BIL-01)
+        </Link>
+        <Link href={`/projects/${encodeURIComponent(activePrintProject)}/documents/print/payment-confirmation`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#d5e0ef] bg-white text-[#173263] font-semibold hover:bg-[#f4f8ff]">
+          <Printer className="w-3.5 h-3.5 text-[#1675ff]" />หลักฐานรับชำระ (DOC-BIL-02)
+        </Link>
+      </div>
+    )}
     {data.foreignCurrencies.length > 0 && <div className="pf-notice">ยอดสรุปแสดงเฉพาะสกุลบาท สัญญาสกุล {data.foreignCurrencies.join(", ")} แสดงแยกตามรายการ โดยยังไม่แปลงอัตราแลกเปลี่ยน</div>}
     {!data.periods.length && <div className="pf-data-note">ยังไม่มีงวดเรียกเก็บที่บันทึก ยอดเรียกเก็บ ลูกหนี้ และเงินรับจะแสดงเมื่อมีการบันทึกงวดและรายการชำระ</div>}
 
@@ -53,6 +78,6 @@ export function ProjectFinanceView({ data, projectId = "", embedded = false, all
 }
 
 function PeriodRows({ period: p, expanded, toggle }: { period: ProjectFinanceData["periods"][number]; expanded: boolean; toggle: () => void }) {
-  return <><tr data-finance-period={p.id}><td><strong>งวดที่ {p.periodNo}</strong><small>{p.contractNo} · {p.projectCode}</small></td><td><b>{money(p.net, p.currency)}</b></td><td className="pf-positive">{money(p.received, p.currency)}</td><td className={p.overdue ? "pf-danger" : ""}><b>{money(p.balance, p.currency)}</b>{!p.isIssued && <small>ยังไม่เป็นยอดเรียกเก็บ</small>}</td><td><span>ส่ง: {date(p.submittedAt)}</span><small>ครบกำหนด: {date(p.dueDate)}</small></td><td><span className={`pf-status ${p.overdue ? "pf-status-red" : p.balance === 0 && p.net > 0 ? "pf-status-green" : ""}`}>{statuses[p.status] || p.status}</span>{p.overdue && <small className="pf-danger">เลยกำหนดชำระ</small>}</td><td><button type="button" className="pf-details-toggle" aria-expanded={expanded} aria-controls={`finance-period-${p.id}`} onClick={toggle}>{expanded ? "ซ่อนรายละเอียด" : "ดูรายละเอียด"}<ChevronDown size={15} /></button></td></tr>{expanded && <tr><td colSpan={7}><div className="pf-period-details" id={`finance-period-${p.id}`}><div><h4>ยอดก่อนหักและปรับปรุง</h4><dl className="pf-ledger"><div><dt>มูลค่างานงวด</dt><dd>{money(p.base, p.currency)}</dd></div><div><dt>ปรับเพิ่ม / ลด</dt><dd>{money(p.adjustments, p.currency)}</dd></div><div><dt>เงินประกันผลงาน</dt><dd>{money(p.retention, p.currency)}</dd></div><div><dt>เงินล่วงหน้าตามงวด</dt><dd>{money(p.advance, p.currency)}</dd></div><div><dt>ยอดสุทธิที่บันทึก</dt><dd>{money(p.net, p.currency)}</dd></div></dl></div><div><h4>วันที่และสถานะ</h4><p>ส่งงวด: {date(p.submittedAt)}</p><p>อนุมัติงวด: {date(p.approvedAt)}</p><p>ครบกำหนดชำระ: {date(p.dueDate)}</p><p>วันนัดเรียกเก็บ: ยังไม่มีข้อมูลในระบบ</p>{p.excess > 0 && <p>รับเกินยอดงวด {money(p.excess, p.currency)}</p>}<p className="pf-note">แสดงยอดสุทธิจากงวดที่บันทึก โดยไม่คำนวณภาษีหรือเงื่อนไขหักเงินเพิ่มเติมแทนข้อมูลสัญญา</p></div><div><h4>รายการรับชำระ</h4>{p.payments.map(payment => <div key={payment.id} className="pf-payment"><strong>{money(payment.amount, p.currency)}</strong><p>{date(payment.date)} · {payment.reference || "ยังไม่ระบุอ้างอิง"}</p>{payment.notes && <p>{payment.notes}</p>}</div>)}{!p.payments.length && <p className="pf-muted">ยังไม่มีรายการรับชำระของงวดนี้</p>}</div></div></td></tr>}</>;
+  return <><tr data-finance-period={p.id}><td><strong>งวดที่ {p.periodNo}</strong><small>{p.contractNo} · {p.projectCode}</small></td><td><b>{money(p.net, p.currency)}</b></td><td className="pf-positive">{money(p.received, p.currency)}</td><td className={p.overdue ? "pf-danger" : ""}><b>{money(p.balance, p.currency)}</b>{!p.isIssued && <small>ยังไม่เป็นยอดเรียกเก็บ</small>}</td><td><span>ส่ง: {date(p.submittedAt)}</span><small>ครบกำหนด: {date(p.dueDate)}</small></td><td><span className={`pf-status ${p.overdue ? "pf-status-red" : p.balance === 0 && p.net > 0 ? "pf-status-green" : ""}`}>{statuses[p.status] || p.status}</span>{p.overdue && <small className="pf-danger">เลยกำหนดชำระ</small>}</td><td><button type="button" className="pf-details-toggle" aria-expanded={expanded} aria-controls={`finance-period-${p.id}`} onClick={toggle}>{expanded ? "ซ่อนรายละเอียด" : "ดูรายละเอียด"}<ChevronDown size={15} /></button></td></tr>{expanded && <tr><td colSpan={7}><div className="pf-period-details" id={`finance-period-${p.id}`}><div><h4>ยอดก่อนหักและปรับปรุง</h4><dl className="pf-ledger"><div><dt>มูลค่างานงวด</dt><dd>{money(p.base, p.currency)}</dd></div><div><dt>ปรับเพิ่ม / ลด</dt><dd>{money(p.adjustments, p.currency)}</dd></div><div><dt>เงินประกันผลงาน</dt><dd>{money(p.retention, p.currency)}</dd></div><div><dt>เงินล่วงหน้าตามงวด</dt><dd>{money(p.advance, p.currency)}</dd></div><div><dt>ยอดสุทธิที่บันทึก</dt><dd>{money(p.net, p.currency)}</dd></div></dl></div><div><h4>วันที่และสถานะ</h4><p>ส่งงวด: {date(p.submittedAt)}</p><p>อนุมัติงวด: {date(p.approvedAt)}</p><p>ครบกำหนดชำระ: {date(p.dueDate)}</p><p>วันนัดเรียกเก็บ: ยังไม่มีข้อมูลในระบบ</p>{p.excess > 0 && <p>รับเกินยอดงวด {money(p.excess, p.currency)}</p>}<p className="pf-note">แสดงยอดสุทธิจากงวดที่บันทึก โดยไม่คำนวณภาษีหรือเงื่อนไขหักเงินเพิ่มเติมแทนข้อมูลสัญญา</p><Link href={`/projects/${encodeURIComponent(p.projectId)}/documents/print/progress-billing?refId=${encodeURIComponent(p.id)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-[#075DD8] hover:underline"><Printer size={13} />พิมพ์ใบแจ้งหนี้งวดนี้ (PDF)</Link></div><div><h4>รายการรับชำระ</h4>{p.payments.map(payment => <div key={payment.id} className="pf-payment"><strong>{money(payment.amount, p.currency)}</strong><p>{date(payment.date)} · {payment.reference || "ยังไม่ระบุอ้างอิง"}</p>{payment.notes && <p>{payment.notes}</p>}</div>)}{!p.payments.length && <p className="pf-muted">ยังไม่มีรายการรับชำระของงวดนี้</p>}</div></div></td></tr>}</>;
 }
 function Empty({ children }: { children: React.ReactNode }) { return <div className="pf-empty" role="status">{children}</div>; }

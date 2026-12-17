@@ -19,6 +19,7 @@ import {
   Layers,
   Package,
   Plus,
+  Printer,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -2232,13 +2233,33 @@ export function MaterialsClientView({
                                                 · {s.createdBy || "ผู้ขอ"}
                                               </small>
                                             </div>
-                                            <span className="mat-tag">
-                                              {s.status === "approved"
-                                                ? "อนุมัติแล้ว"
-                                                : s.status === "confirmed"
-                                                ? "ยืนยันแล้ว"
-                                                : s.status}
-                                            </span>
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                              <Link
+                                                href={`/projects/${r.projectId}/documents/print/material-request?refId=${encodeURIComponent(s.requestId)}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#bfdbfe] bg-[#eff6ff] text-[#1d4ed8] text-[11px] font-semibold hover:bg-[#dbeafe]"
+                                              >
+                                                <Printer className="w-3 h-3" />
+                                                พิมพ์ MR
+                                              </Link>
+                                              <Link
+                                                href={`/projects/${r.projectId}/documents/print/warehouse-confirm?refId=${encodeURIComponent(s.requestId)}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#d8e2ef] bg-white text-[#334155] text-[11px] font-semibold hover:bg-[#f8fafc]"
+                                              >
+                                                <Printer className="w-3 h-3" />
+                                                ใบยืนยันคลัง
+                                              </Link>
+                                              <span className="mat-tag">
+                                                {s.status === "approved"
+                                                  ? "อนุมัติแล้ว"
+                                                  : s.status === "confirmed"
+                                                  ? "ยืนยันแล้ว"
+                                                  : s.status}
+                                              </span>
+                                            </div>
                                           </div>
 
                                           <dl className="mat-request-fields">
@@ -2337,13 +2358,24 @@ export function MaterialsClientView({
                                                           "โรงงานพรีคาสท์ PCC"}
                                                       </span>
                                                     </div>
-                                                    <span className="mat-tag orange">
-                                                      {o.status === "producing"
-                                                        ? "กำลังผลิต"
-                                                        : o.status === "ready"
-                                                        ? "พร้อมส่ง"
-                                                        : "รอผลิต"}
-                                                    </span>
+                                                    <div className="flex items-center gap-2">
+                                                      <Link
+                                                        href={`/projects/${r.projectId}/documents/print/production-order?refId=${encodeURIComponent(o.id)}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#bfdbfe] bg-white text-[#1d4ed8] text-[11px] font-semibold hover:bg-[#eff6ff]"
+                                                      >
+                                                        <Printer className="w-3 h-3" />
+                                                        พิมพ์ PRD
+                                                      </Link>
+                                                      <span className="mat-tag orange">
+                                                        {o.status === "producing"
+                                                          ? "กำลังผลิต"
+                                                          : o.status === "ready"
+                                                          ? "พร้อมส่ง"
+                                                          : "รอผลิต"}
+                                                      </span>
+                                                    </div>
                                                   </div>
                                                 ))}
                                               </div>
